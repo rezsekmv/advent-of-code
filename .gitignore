@@ -14,3 +14,6 @@ ai/**/puzzle.md
 ai/**/input.txt
 ai/**/__pycache__
 ai/launchd.log
+ai/local.env
+ai/.aoc-session
+ai/cron.log

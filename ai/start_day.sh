@@ -1,21 +1,29 @@
 #!/bin/bash
-# Daily 06:00 (Budapest) run: started by launchd at 05:58 on Dec 1-25.
-# Waits for the puzzle unlock, solves it with two agents, then commits the solutions + log.
+# Daily run: start it a minute or two before 06:00 Budapest (midnight US Eastern), e.g. from cron:
+#   58 5 1-25 12 * /path/to/advent-of-code/ai/start_day.sh >> /path/to/advent-of-code/ai/cron.log 2>&1
+# Waits for the puzzle unlock, solves it with two Claude Code agents, then commits and pushes
+# the solutions and the run log.
+#
+# Needs: python3, git, and Claude Code (`claude`) logged in as the user running it.
+# Optional, git-ignored: ai/local.env (sourced first; set PATH, AOC_AGENTS, AOC_SESSION or a
+# wrapper command in AOC_RUNNER), and ai/.aoc-session (the session cookie).
 set -uo pipefail
-export PATH="/opt/homebrew/bin:$HOME/.local/share/mise/shims:/usr/bin:/bin"
 AI_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$AI_DIR/.." && pwd)"
+[ -f "$AI_DIR/local.env" ] && . "$AI_DIR/local.env"
 YEAR="${AOC_YEAR:-$(date +%Y)}"
 DAY="${AOC_DAY:-$(date +%-d)}"
-cd "$AI_DIR"
-AOC_SESSION=vault:AOC_SESSION bash /Users/tony/marveen/scripts/vault-env-wrapper.sh \
-  /opt/homebrew/bin/python3 run_day.py --year "$YEAR" --day "$DAY" ${AOC_DRY:+--dry-run}
-rc=$?
 DAYDIR=$(printf "%s/day%02d" "$YEAR" "$DAY")
-cd "$REPO"
+BRANCH="${AOC_BRANCH:-ai-2026}"
+
+cd "$AI_DIR"
+${AOC_RUNNER:-} python3 run_day.py --year "$YEAR" --day "$DAY" ${AOC_DRY:+--dry-run}
+rc=$?
 [ -n "${AOC_DRY:-}" ] && exit $rc
+
+cd "$REPO"
 git add "ai/$DAYDIR" 2>/dev/null
 if ! git diff --cached --quiet; then
-  git commit -q -m "ai: $YEAR day $DAY solutions and run log" && git push -q origin ai-2026
+  git commit -q -m "ai: $YEAR day $DAY solutions and run log" && git push -q origin "$BRANCH"
 fi
 exit $rc

@@ -19,6 +19,7 @@ import concurrent.futures as cf
 import datetime as dt
 import json
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -27,18 +28,18 @@ import time
 import aoc
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CLAUDE = "/opt/homebrew/bin/claude"
-TOKEN_FILE = "/Users/tony/marveen/store/.claude-oauth-token"
-# Isolated config so the child claude never loads the Telegram channel plugin of the main agent.
-CHILD_CONFIG = os.path.expanduser("~/.aoc-claude-config")
-CHILD_TG_STATE = os.path.expanduser("~/.aoc-claude-config/empty-telegram-state")
+# Plain Claude Code from PATH with the user's own login; override with CLAUDE_BIN if needed.
+CLAUDE = os.environ.get("CLAUDE_BIN") or shutil.which("claude") or "claude"
 
-AGENTS = {
-    "a": ("sonnet", "Write the most direct correct solution. Correctness first, keep it simple."),
-    "b": ("opus", "Write a solution designed to be fast on the full input: think about the input size "
-                  "and pick an efficient algorithm (memoization, math, graph search, cycle detection, "
-                  "interval arithmetic) instead of brute force when brute force would be slow."),
+STYLES = {
+    "a": "Write the most direct correct solution. Correctness first, keep it simple.",
+    "b": ("Write a solution designed to be fast on the full input: think about the input size "
+          "and pick an efficient algorithm (memoization, math, graph search, cycle detection, "
+          "interval arithmetic) instead of brute force when brute force would be slow."),
 }
+# Two agents, "model[:effort]" each. Override with AOC_AGENTS="sonnet:medium,haiku:low".
+_specs = os.environ.get("AOC_AGENTS", "sonnet,opus").split(",")
+AGENTS = {name: (spec.strip(), STYLES[name]) for name, spec in zip("ab", _specs)}
 
 PROMPT = """You are solving Advent of Code {year} day {day}, part {part}, as fast as possible.
 Files in the current directory: puzzle.md (the puzzle text{p2note}), input.txt (my real input).
@@ -76,16 +77,12 @@ class Day:
         print(json.dumps(rec, ensure_ascii=False), flush=True)
 
     def child_env(self):
-        os.makedirs(CHILD_TG_STATE, exist_ok=True)
-        env = {k: v for k, v in os.environ.items() if k not in ("AOC_SESSION", "CLAUDE_CONFIG_DIR")}
-        env["CLAUDE_CONFIG_DIR"] = CHILD_CONFIG
-        env["TELEGRAM_STATE_DIR"] = CHILD_TG_STATE
-        with open(TOKEN_FILE) as f:
-            env["CLAUDE_CODE_OAUTH_TOKEN"] = f.read().strip()
-        return env
+        # The agents never need the AoC session cookie.
+        return {k: v for k, v in os.environ.items() if k != "AOC_SESSION"}
 
     def run_agent(self, name, part, feedback=""):
-        model, style = AGENTS[name]
+        spec, style = AGENTS[name]
+        model, _, effort = spec.partition(":")
         script = f"solve_{name}_p{part}.py"
         prompt = PROMPT.format(
             year=self.year, day=self.day, part=part, style=style, script=script, timeout=self.timeout,
@@ -94,6 +91,9 @@ class Day:
         cmd = [CLAUDE, "-p", prompt, "--model", model,
                "--allowedTools", "Read,Write,Edit,Bash(python3:*),Bash(ls:*),Bash(head:*),Bash(wc:*)",
                "--output-format", "json"]
+        if effort:
+            cmd += ["--effort", effort]
+        model = spec
         t0 = time.time()
         self.log("agent_start", agent=name, model=model, part=part, feedback=bool(feedback))
         proc = subprocess.Popen(cmd, cwd=self.dir, env=self.child_env(), stdout=subprocess.PIPE,

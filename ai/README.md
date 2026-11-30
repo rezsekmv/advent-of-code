@@ -4,15 +4,34 @@ Company challenge: solve every puzzle with an AI workflow, document the tools, t
 result is checked, and refine the workflow day by day. Everything lives in this `ai/` folder on the
 `ai-2026` branch; the older yearly folders are left untouched.
 
+## Setup (any machine)
+
+Needs only: Python 3 (standard library), git, and [Claude Code](https://claude.com/claude-code)
+logged in as the user that runs the job.
+
+1. Session cookie: log in on adventofcode.com, copy the `session` cookie value into `ai/.aoc-session`
+   (git-ignored), or export it as `AOC_SESSION`.
+2. Optional `ai/local.env` (git-ignored, sourced by `start_day.sh`): `PATH`, the agent pair
+   (`AOC_AGENTS="sonnet:medium,haiku:low"`, format `model[:effort]`), or a wrapper command in `AOC_RUNNER`.
+3. Schedule it a minute or two before the unlock (06:00 Budapest = midnight US Eastern):
+   - **cron** (Linux, or macOS once cron has disk access):
+     `58 5 1-25 12 * /path/to/advent-of-code/ai/start_day.sh >> /path/to/advent-of-code/ai/cron.log 2>&1`
+   - **launchd** (macOS): copy `schedule/aoc-daily.plist.example` to `~/Library/LaunchAgents/`, fix the
+     paths, `launchctl bootstrap gui/$(id -u) <plist>`.
+   - **by hand / Claude Code**: `tmux new -d -s aoc ai/start_day.sh`, or start it as a background task
+     from an interactive Claude Code session.
+4. Dry run on an already solved day (no submit, compares with your accepted answers):
+   `AOC_YEAR=2025 AOC_DAY=3 AOC_DRY=1 ai/start_day.sh`
+
 ## How a day runs
 
-1. **05:58 (Budapest)**: a launchd job (`hu.rezsek.aoc-daily`) starts `start_day.sh`.
+1. **05:58 (Budapest)**: the scheduler (cron or launchd) starts `start_day.sh`.
 2. **Fetch** (`aoc.py`): polls every second until the puzzle unlocks at 06:00 (the server often lags),
    then saves the puzzle text and the input locally. Neither is committed: the AoC author asks people
    not to publish inputs.
 3. **Two agents in parallel** (`run_day.py`, headless Claude Code):
-   - agent **a** (Sonnet): the most direct correct solution;
-   - agent **b** (Opus): a solution built to be fast on the full input.
+   - agent **a** (default Sonnet): the most direct correct solution;
+   - agent **b** (default Opus, set with `AOC_AGENTS`): a solution built to be fast on the full input.
 
    Each writes its own script (`solve_a_p1.py`, `solve_b_p1.py`, ...). Tests are the agent's call: for
    an easy puzzle it writes the code and runs it on the real input; for a harder one it checks the
@@ -26,8 +45,16 @@ result is checked, and refine the workflow day by day. Everything lives in this 
 6. **Part 2**: the page is fetched again and the same loop runs.
 7. **Log**: every step goes to `YEAR/dayDD/log.jsonl` (timestamps, model, turns, cost, runtime,
    verdicts). The solutions and the log are committed and pushed right after the run.
-8. **Retro** (about 07:00): a short note in `retro/YEAR-12-DD.md`: what worked, what did not, time to
-   each star, and what changes in the workflow (with the reason).
+8. **Retro** (about 07:15): a short note in `retro/YEAR-12-DD.md` with the day's numbers next to the
+   benchmark (`bench/`): what worked, what did not, time to each star, and what changes in the workflow
+   (with the reason). The retro and the supervision are done by Tony (Máté's assistant); the workflow
+   itself does not depend on it.
+
+## Benchmark
+
+`bench/bench.py` runs one fresh Claude Code session per model and day on the 2025 puzzles. The agent
+does everything itself, submissions included (against a local checker holding only hashes of the
+accepted answers). Results: `bench/2025/results*.jsonl`, summary: `python3 bench/bench.py --summary`.
 
 ## Running by hand
 
@@ -39,5 +66,8 @@ AOC_SESSION=... python3 run_day.py --year 2025 --day 10 --dry-run  # no submit, 
 
 ## Workflow changelog
 
+- **v2 (2026-11-30)**: portable: plain `claude` from PATH with the user's own login, session from
+  `ai/.aoc-session` or `AOC_SESSION`, agent pair and effort set by `AOC_AGENTS`, cron / launchd /
+  manual start documented, machine-specific settings only in the git-ignored `ai/local.env`.
 - **v1 (2026-11-30)**: two parallel agents, 10 s run limit, first good answer submitted, one feedback
   round. Dry runs on 2025 day 1 and day 10: both stars right, about 25 s end to end each.

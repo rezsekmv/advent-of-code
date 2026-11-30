@@ -32,8 +32,12 @@ def day_dir(year, day):
 
 def _request(url, data=None):
     session = os.environ.get("AOC_SESSION", "").strip()
+    session_file = os.path.join(HERE, ".aoc-session")
+    if not session and os.path.exists(session_file):
+        with open(session_file) as f:
+            session = f.read().strip()
     if not session:
-        sys.exit("AOC_SESSION is not set")
+        sys.exit("No AoC session: set AOC_SESSION or put the cookie into ai/.aoc-session")
     headers = {"Cookie": f"session={session}", "User-Agent": USER_AGENT}
     body = None
     if data is not None:

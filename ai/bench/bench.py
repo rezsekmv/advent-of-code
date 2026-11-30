@@ -28,7 +28,7 @@ import aoc  # noqa: E402
 YEAR = 2025
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, str(YEAR))
-RESULTS = os.path.join(ROOT, "results.jsonl")
+RESULTS = os.path.join(ROOT, os.environ.get("BENCH_RESULTS", "results.jsonl"))
 CLAUDE = "/opt/homebrew/bin/claude"
 TOKEN_FILE = "/Users/tony/marveen/store/.claude-oauth-token"
 CHILD_CONFIG = os.path.expanduser("~/.aoc-claude-config")
@@ -70,8 +70,9 @@ def prepare(day):
     return src, answers
 
 
-def run(model, day, src, answers, agent_seconds):
-    wd = os.path.join(ROOT, f"day{day:02d}", model)
+def run(variant, day, src, answers, agent_seconds):
+    model, _, effort = variant.partition(":")
+    wd = os.path.join(ROOT, f"day{day:02d}", variant.replace(":", "-"))
     if os.path.isdir(wd):
         shutil.rmtree(wd)
     os.makedirs(wd)
@@ -82,7 +83,10 @@ def run(model, day, src, answers, agent_seconds):
         f.write(SUBMIT.format(hashes=json.dumps(hashes)))
     one_part = "" if len(answers) > 1 else "\n(This day has only one part: skip step 4.)"
     prompt = PROMPT.format(year=YEAR, day=day, one_part=one_part)
-    cmd = [CLAUDE, "-p", prompt, "--model", model, "--output-format", "json",
+    cmd = [CLAUDE, "-p", prompt, "--model", model, "--output-format", "json"]
+    if effort:
+        cmd += ["--effort", effort]
+    cmd += [
            "--allowedTools", "Read,Write,Edit,Bash(python3:*),Bash(ls:*),Bash(head:*),Bash(wc:*)"]
     t0 = time.time()
     meta = {}
@@ -101,7 +105,7 @@ def run(model, day, src, answers, agent_seconds):
     sp = os.path.join(wd, "submissions.jsonl")
     if os.path.exists(sp):
         subs = [json.loads(x) for x in open(sp)]
-    rec = {"model": model, "day": day, "parts": len(answers), "total_seconds": total, **meta}
+    rec = {"model": variant, "day": day, "parts": len(answers), "total_seconds": total, **meta}
     for p in range(1, len(answers) + 1):
         ps = [s for s in subs if s["part"] == str(p)]
         right = [s for s in ps if s["right"]]
