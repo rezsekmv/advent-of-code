@@ -9,3 +9,7 @@ leaderboard
 *.ex
 *.in
 secret.py
+# ai workflow: puzzle text and inputs stay local
+ai/**/puzzle.md
+ai/**/input.txt
+ai/**/__pycache__
