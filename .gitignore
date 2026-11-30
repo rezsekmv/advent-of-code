@@ -13,3 +13,4 @@ secret.py
 ai/**/puzzle.md
 ai/**/input.txt
 ai/**/__pycache__
+ai/launchd.log
