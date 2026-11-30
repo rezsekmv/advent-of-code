@@ -17,6 +17,10 @@ DAYDIR=$(printf "%s/day%02d" "$YEAR" "$DAY")
 BRANCH="${AOC_BRANCH:-ai-2026}"
 
 cd "$AI_DIR"
+# Optional shadow orchestrator (Claude Code + two subagents, never submits) for comparison.
+if [ -n "${AOC_SHADOW:-}" ]; then
+  AOC_YEAR="$YEAR" AOC_DAY="$DAY" nohup bash "$AI_DIR/shadow_day.sh" >/dev/null 2>&1 &
+fi
 ${AOC_RUNNER:-} python3 run_day.py --year "$YEAR" --day "$DAY" ${AOC_DRY:+--dry-run}
 rc=$?
 [ -n "${AOC_DRY:-}" ] && exit $rc

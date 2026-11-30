@@ -47,8 +47,14 @@ logged in as the user that runs the job.
    verdicts). The solutions and the log are committed and pushed right after the run.
 8. **Retro** (about 07:15): a short note in `retro/YEAR-12-DD.md` with the day's numbers next to the
    benchmark (`bench/`): what worked, what did not, time to each star, and what changes in the workflow
-   (with the reason). The retro and the supervision are done by Tony (Máté's assistant); the workflow
-   itself does not depend on it.
+   (with the reason).
+9. **Supervisor agent**: a Claude Code agent prompted with `prompts/supervisor.md` watches the run
+   (did the scheduler start it, is it progressing, did a part fail), steps in when needed, logs what it
+   did, and writes the retro. The automation itself does not depend on it.
+10. **Shadow orchestrator** (optional, `AOC_SHADOW=1`): `shadow_day.sh` starts a Claude Code
+    orchestrator (`prompts/shadow_orchestrator.md`) that solves the same puzzle with two subagents but
+    never submits; it records its answers and times in `shadow.jsonl`, so the script-orchestrated and the
+    agent-orchestrated architecture can be compared on the same puzzle.
 
 ## Benchmark
 
@@ -86,6 +92,11 @@ AOC_SESSION=... python3 run_day.py --year 2025 --day 10 --dry-run  # no submit, 
 
 ## Workflow changelog
 
+- **v4 (2026-11-30)**: wrong-answer wait parsed from AoC's wording ("one minute", "5 minutes", "Xs left"),
+  submits serialized with a lock and never repeated for a solved part, supervisor agent prompt, shadow
+  orchestrator. Live tests on 2016 (old year): day 1 with a deliberate wrong answer first (lockout honoured,
+  part 2 refetched, both stars, 62 s incl. 46 s lockout); day 2 main pipeline 7.6 s / 16.0 s to the stars,
+  shadow orchestrator 22 s / 39 s, same answers.
 - **v3 (2026-11-30)**: default pair `sonnet:low` (fastest median and best worst case in the
   benchmark) + `opus:medium` (steadiest of the slower ones; the stronger reasoner as a backup for
   harder, unseen puzzles). Effort level changed the times by about a second, i.e. within noise.

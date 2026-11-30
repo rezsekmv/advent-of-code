@@ -19,3 +19,4 @@ ai/.aoc-session
 ai/cron.log
 ai/**/.submit.lock
 ai/**/.solved_p*
+ai/**/shadow_stderr.txt
