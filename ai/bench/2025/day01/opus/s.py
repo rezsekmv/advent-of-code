@@ -1,0 +1,8 @@
+p=50;a=b=0
+for l in open('input.txt').read().split():
+    d=1 if l[0]=='R' else -1
+    for _ in range(int(l[1:])):
+        p=(p+d)%100
+        if p==0:b+=1
+    if p==0:a+=1
+print(a,b)
