@@ -122,6 +122,19 @@ def submit(year, day, part, answer):
     return "unknown", wait, msg
 
 
+def leaderboard(year, board_id):
+    """Private leaderboard JSON. AoC asks not to fetch it more often than every 15 minutes."""
+    import json
+    data = json.loads(_request(f"{BASE}/{year}/leaderboard/private/view/{board_id}.json"))
+    rows = []
+    for m in data.get("members", {}).values():
+        days = m.get("completion_day_level", {})
+        rows.append({"name": m.get("name") or f"anon #{m.get('id')}", "score": m.get("local_score", 0),
+                     "stars": m.get("stars", 0),
+                     "days": {d: {p: v.get("get_star_ts") for p, v in parts.items()} for d, parts in days.items()}})
+    return sorted(rows, key=lambda r: -r["score"])
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "fetch":
@@ -129,6 +142,9 @@ if __name__ == "__main__":
         print(d, answers)
     elif cmd == "submit":
         print(submit(int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]), sys.argv[5])[:2])
+    elif cmd == "leaderboard":
+        import json
+        print(json.dumps(leaderboard(int(sys.argv[2]), sys.argv[3]), ensure_ascii=False, indent=1))
     elif cmd == "answers":
         print(fetch_puzzle(int(sys.argv[2]), int(sys.argv[3]))[1])
     else:
