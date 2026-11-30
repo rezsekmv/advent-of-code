@@ -17,3 +17,5 @@ ai/launchd.log
 ai/local.env
 ai/.aoc-session
 ai/cron.log
+ai/**/.submit.lock
+ai/**/.solved_p*
