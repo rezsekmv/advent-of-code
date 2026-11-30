@@ -30,14 +30,19 @@ for line in open('input.txt'):
         piv.append(c);r+=1
     free=[c for c in range(m) if c not in piv]
     ub=[min(tg[i] for i in bs[j]) for j in range(m)]
-    rows=[(piv[i],[A[i][f] for f in free],A[i][m]) for i in range(r)]
+    from math import lcm
+    rows=[]
+    for i in range(r):
+        D=lcm(*[x.denominator for x in A[i]])
+        rows.append((ub[piv[i]],D,[int(A[i][f]*D) for f in free],int(A[i][m]*D)))
     bestv=None
     for vals in itertools.product(*[range(ub[f]+1) for f in free]):
         tot=sum(vals);ok=True
-        for pc,co,rhs in rows:
-            v=rhs-sum(a*b for a,b in zip(co,vals))
-            if v<0 or v.denominator!=1 or v>ub[pc]:ok=False;break
-            tot+=v
+        for u,D,co,rhs in rows:
+            v=rhs
+            for a,b in zip(co,vals):v-=a*b
+            if v<0 or v%D or v>u*D:ok=False;break
+            tot+=v//D
         if ok and (bestv is None or tot<bestv):bestv=tot
     p2+=int(bestv)
 print(p1,p2)

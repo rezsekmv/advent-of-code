@@ -55,6 +55,26 @@ logged in as the user that runs the job.
 `bench/bench.py` runs one fresh Claude Code session per model and day on the 2025 puzzles. The agent
 does everything itself, submissions included (against a local checker holding only hashes of the
 accepted answers). Results: `bench/2025/results*.jsonl`, summary: `python3 bench/bench.py --summary`.
+On a machine with its own `ai/local.env`, source it first (`. ai/local.env`).
+
+Results on 2025 (12 days, 23 stars, 3 runs in parallel, 2026-11-30). Every variant got 23/23 stars with
+zero wrong submissions; "day" = time until the last star of the day:
+
+| model:effort | median day | worst day | cost (API-equivalent) |
+|---|---|---|---|
+| sonnet:low | 8.4 s | 15.3 s | $1.59 |
+| sonnet (default) | 8.6 s | 33.9 s | $1.61 |
+| sonnet:medium | 8.8 s | 21.6 s | $1.62 |
+| opus:low | 10.4 s | 36.4 s | $3.28 |
+| opus (default) | 10.9 s | 26.2 s | $3.26 |
+| opus:medium | 11.2 s | 16.8 s | $3.23 |
+| haiku (default) | 11.9 s | 31.1 s | $0.13 |
+| haiku:low | 12.3 s | 30.7 s | $0.14 |
+| haiku:medium | 14.2 s | 22.8 s | $0.14 |
+
+Caveats: the 2025 puzzles are very likely in the models' training data, and the part 2 text was
+visible from the start (live, it opens only after the first star). One run per variant, so a second or
+two of difference is noise.
 
 ## Running by hand
 
@@ -66,6 +86,9 @@ AOC_SESSION=... python3 run_day.py --year 2025 --day 10 --dry-run  # no submit, 
 
 ## Workflow changelog
 
+- **v3 (2026-11-30)**: default pair `sonnet:low` (fastest median and best worst case in the
+  benchmark) + `opus:medium` (steadiest of the slower ones; the stronger reasoner as a backup for
+  harder, unseen puzzles). Effort level changed the times by about a second, i.e. within noise.
 - **v2 (2026-11-30)**: portable: plain `claude` from PATH with the user's own login, session from
   `ai/.aoc-session` or `AOC_SESSION`, agent pair and effort set by `AOC_AGENTS`, cron / launchd /
   manual start documented, machine-specific settings only in the git-ignored `ai/local.env`.

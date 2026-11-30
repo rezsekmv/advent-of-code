@@ -38,7 +38,7 @@ STYLES = {
           "interval arithmetic) instead of brute force when brute force would be slow."),
 }
 # Two agents, "model[:effort]" each. Override with AOC_AGENTS="sonnet:medium,haiku:low".
-_specs = os.environ.get("AOC_AGENTS", "sonnet,opus").split(",")
+_specs = os.environ.get("AOC_AGENTS", "sonnet:low,opus:medium").split(",")
 AGENTS = {name: (spec.strip(), STYLES[name]) for name, spec in zip("ab", _specs)}
 
 PROMPT = """You are solving Advent of Code {year} day {day}, part {part}, as fast as possible.

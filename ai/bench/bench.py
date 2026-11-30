@@ -29,10 +29,7 @@ YEAR = 2025
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, str(YEAR))
 RESULTS = os.path.join(ROOT, os.environ.get("BENCH_RESULTS", "results.jsonl"))
-CLAUDE = "/opt/homebrew/bin/claude"
-TOKEN_FILE = "/Users/tony/marveen/store/.claude-oauth-token"
-CHILD_CONFIG = os.path.expanduser("~/.aoc-claude-config")
-CHILD_TG_STATE = os.path.join(CHILD_CONFIG, "empty-telegram-state")
+CLAUDE = os.environ.get("CLAUDE_BIN") or shutil.which("claude") or "claude"
 
 SUBMIT = '''import hashlib, json, sys, time
 HASHES = {hashes}
@@ -57,12 +54,8 @@ Do not read or open submit.py or any file outside this directory. When done, rep
 
 
 def child_env():
-    os.makedirs(CHILD_TG_STATE, exist_ok=True)
-    env = {k: v for k, v in os.environ.items() if k not in ("AOC_SESSION", "CLAUDE_CONFIG_DIR")}
-    env.update(CLAUDE_CONFIG_DIR=CHILD_CONFIG, TELEGRAM_STATE_DIR=CHILD_TG_STATE)
-    with open(TOKEN_FILE) as f:
-        env["CLAUDE_CODE_OAUTH_TOKEN"] = f.read().strip()
-    return env
+    # Plain Claude Code with the user's own login; the agents never need the AoC cookie.
+    return {k: v for k, v in os.environ.items() if k != "AOC_SESSION"}
 
 
 def prepare(day):
