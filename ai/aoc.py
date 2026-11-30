@@ -98,19 +98,45 @@ def fetch(year, day, wait=True, max_wait=600):
     return d, answers
 
 
-def submit(year, day, part, answer):
-    """Returns (verdict, wait_seconds). verdict: right | wrong | high | low | wait | done | unknown."""
-    page = _request(f"{BASE}/{year}/day/{int(day)}/answer", {"level": str(part), "answer": str(answer)})
-    m = re.search(r"<article[^>]*>(.*?)</article>", page, flags=re.S)
-    msg = html_to_text(m.group(1)) if m else page[:500]
-    if "That's the right answer" in msg:
-        return "right", 0, msg
-    if "Did you already complete it" in msg:
-        return "done", 0, msg
-    wait = 60
+WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "ten": 10, "fifteen": 15}
+
+
+def parse_wait(msg):
+    """Seconds to wait before the next submit, from AoC's wording."""
     w = re.search(r"You have (?:(\d+)m )?(\d+)s left to wait", msg)
     if w:
-        wait = int(w.group(1) or 0) * 60 + int(w.group(2))
+        return int(w.group(1) or 0) * 60 + int(w.group(2))
+    w = re.search(r"wait (\w+) minutes?", msg)
+    if w:
+        n = WORDS.get(w.group(1).lower()) or (int(w.group(1)) if w.group(1).isdigit() else 1)
+        return n * 60
+    return 60
+
+
+def submit(year, day, part, answer):
+    """Returns (verdict, wait_seconds, message). verdict: right | wrong | high | low | wait | done | unknown.
+
+    Several pipelines may run at once (e.g. the script and a Claude orchestrator), so submits are
+    serialized with a file lock, and a part already marked solved is never submitted again.
+    """
+    import fcntl
+    d = day_dir(year, day)
+    marker = os.path.join(d, f".solved_p{part}")
+    with open(os.path.join(d, ".submit.lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if os.path.exists(marker):
+            with open(marker) as f:
+                return "done", 0, f"already solved by another pipeline: {f.read().strip()}"
+        page = _request(f"{BASE}/{year}/day/{int(day)}/answer", {"level": str(part), "answer": str(answer)})
+        m = re.search(r"<article[^>]*>(.*?)</article>", page, flags=re.S)
+        msg = html_to_text(m.group(1)) if m else page[:500]
+        if "That's the right answer" in msg:
+            with open(marker, "w") as f:
+                f.write(str(answer))
+            return "right", 0, msg
+    if "Did you already complete it" in msg:
+        return "done", 0, msg
+    wait = parse_wait(msg)
     if "too recently" in msg:
         return "wait", wait, msg
     if "too high" in msg:
