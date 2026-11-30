@@ -1,0 +1,18 @@
+{"t": "2026-11-30T16:43:44", "event": "start", "year": 2016, "day": 1, "dry_run": false, "timeout": 10}
+{"t": "2026-11-30T16:43:45", "event": "fetched", "seconds": 0.4}
+{"t": "2026-11-30T16:43:45", "event": "agent_start", "agent": "b", "model": "opus:medium", "part": 1, "feedback": false}
+{"t": "2026-11-30T16:43:45", "event": "agent_start", "agent": "a", "model": "sonnet:low", "part": 1, "feedback": false}
+{"t": "2026-11-30T16:43:50", "event": "agent_done", "agent": "a", "part": 1, "seconds": 5.2, "rc": 0, "cost_usd": 0.11327219999999999, "turns": 4, "claimed": "ANSWER: 288"}
+{"t": "2026-11-30T16:43:50", "event": "script_run", "agent": "a", "part": 1, "status": "ok", "seconds": 0.03, "answer": "288"}
+{"t": "2026-11-30T16:43:50", "event": "submit_wait", "part": 1, "seconds": 46}
+{"t": "2026-11-30T16:43:51", "event": "agent_done", "agent": "b", "part": 1, "seconds": 5.9, "rc": 0, "cost_usd": 0.22189040000000002, "turns": 3, "claimed": "ANSWER: 288"}
+{"t": "2026-11-30T16:44:38", "event": "submit", "agent": "a", "part": 1, "answer": "288", "verdict": "right", "msg": "That's the right answer!  You are one gold star closer to fixing the sleigh. [Continue to Part Two]"}
+{"t": "2026-11-30T16:44:38", "event": "part_result", "part": 1, "answer": "288", "elapsed": 53.6}
+{"t": "2026-11-30T16:44:38", "event": "agent_start", "agent": "b", "model": "opus:medium", "part": 2, "feedback": false}
+{"t": "2026-11-30T16:44:38", "event": "agent_start", "agent": "a", "model": "sonnet:low", "part": 2, "feedback": false}
+{"t": "2026-11-30T16:44:46", "event": "agent_done", "agent": "b", "part": 2, "seconds": 7.3, "rc": 0, "cost_usd": 0.22988680000000003, "turns": 4, "claimed": "ANSWER: 111"}
+{"t": "2026-11-30T16:44:46", "event": "script_run", "agent": "b", "part": 2, "status": "ok", "seconds": 0.03, "answer": "111"}
+{"t": "2026-11-30T16:44:46", "event": "submit", "agent": "b", "part": 2, "answer": "111", "verdict": "right", "msg": "That's the right answer!  You are one gold star closer to fixing the sleigh.\nYou have completed Day 1! You can [Shareon\n  Bluesky\n  Twitter\n  Mastodon] this victory or [Return to Your Advent Calendar]."}
+{"t": "2026-11-30T16:44:46", "event": "agent_stopped", "agent": "a", "reason": "other agent already solved it"}
+{"t": "2026-11-30T16:44:46", "event": "part_result", "part": 2, "answer": "111", "elapsed": 61.8}
+{"t": "2026-11-30T16:44:46", "event": "finish", "results": {"1": "288", "2": "111"}, "total_seconds": 61.8}
