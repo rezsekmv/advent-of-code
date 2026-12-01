@@ -26,6 +26,7 @@ import threading
 import time
 
 import aoc
+import notools
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # Plain Claude Code from PATH with the user's own login; override with CLAUDE_BIN if needed.
@@ -57,6 +58,28 @@ Rules:
 {feedback}
 When done, reply with exactly one line: ANSWER: <the value your script printed>"""
 
+# Opt-in variant (AOC_PROMPT=oneshot, not the default): as few tool calls as possible.
+PROMPT_ONESHOT = """You are solving Advent of Code {year} day {day}, part {part}. Speed is everything: every tool call costs time.
+Files in the current directory: puzzle.md (the puzzle text{p2note}), input.txt (my real input).
+{style}
+
+Do it in as few tool calls as possible (target: 2):
+1. One Bash call: `cat puzzle.md; head -c 400 input.txt; wc input.txt` (skip if you need less).
+2. One Bash call that writes the script and runs it on input.txt together, e.g.
+   `cat > {script} <<'EOF'` ... `EOF` followed by `python3 {script}` in the same command.
+Then reply. Do not test on the example unless the puzzle is tricky or the rules are ambiguous.
+
+Rules:
+- {script} reads input.txt and prints ONLY the part {part} answer on the last line. Python 3 standard library
+  only. It must finish in under {timeout} seconds.
+- Do not read or write any file outside this directory. Do not submit anything; I submit.
+{feedback}
+When done, reply with exactly one line: ANSWER: <the value your script printed>"""
+ONESHOT = os.environ.get("AOC_PROMPT") == "oneshot"
+NOTOOLS = os.environ.get("AOC_PROMPT") == "notools"   # one call, no tools (see notools.py)
+PREWARM = NOTOOLS and os.environ.get("AOC_PREWARM") == "1"
+TOOLS = "Read,Write,Edit,Bash(python3:*),Bash(ls:*),Bash(head:*),Bash(wc:*)" + (",Bash(cat:*)" if ONESHOT else "")
+
 
 def now():
     return dt.datetime.now().isoformat(timespec="seconds")
@@ -85,12 +108,14 @@ class Day:
         spec, style = AGENTS[name]
         model, _, effort = spec.partition(":")
         script = f"solve_{name}_p{part}.py"
-        prompt = PROMPT.format(
+        if NOTOOLS:
+            return self.run_agent_notools(name, part, feedback, spec, style, model, effort, script)
+        prompt = (PROMPT_ONESHOT if ONESHOT else PROMPT).format(
             year=self.year, day=self.day, part=part, style=style, script=script, timeout=self.timeout,
             p2note=", now including part 2; your part 1 script may be reused" if part == 2 else "",
             feedback=feedback)
         cmd = [CLAUDE, "-p", prompt, "--model", model,
-               "--allowedTools", "Read,Write,Edit,Bash(python3:*),Bash(ls:*),Bash(head:*),Bash(wc:*)",
+               "--allowedTools", TOOLS,
                "--output-format", "json"]
         if effort:
             cmd += ["--effort", effort]
@@ -117,6 +142,29 @@ class Day:
         except subprocess.TimeoutExpired:
             proc.kill()
             self.log("agent_timeout", agent=name, part=part, seconds=self.agent_seconds)
+        return name, script
+
+    def run_agent_notools(self, name, part, feedback, spec, style, model, effort, script):
+        with open(os.path.join(self.dir, "puzzle.md")) as f:
+            puzzle = f.read()
+        with open(os.path.join(self.dir, "input.txt")) as f:
+            inp = f.read()
+        prompt = notools.build_prompt(self.year, self.day, part, puzzle, inp, style, self.timeout, feedback)
+        t0 = time.time()
+        self.log("agent_start", agent=name, model=spec, part=part, feedback=bool(feedback), mode="notools")
+        proc = getattr(self, "warm", {}).pop((name, part), None) or notools.start(model, effort, self.dir, self.child_env())
+        self.procs[name] = proc
+        text, meta = notools.send(proc, prompt, self.agent_seconds)
+        if self.solved.is_set():
+            return name, None
+        code = notools.extract(text)
+        if code:
+            with open(os.path.join(self.dir, script), "w") as f:
+                f.write(code)
+        elif os.path.exists(os.path.join(self.dir, script)):
+            os.remove(os.path.join(self.dir, script))
+        self.log("agent_done", agent=name, part=part, seconds=round(time.time() - t0, 1),
+                 has_code=bool(code), **meta)
         return name, script
 
     def stop_agents(self):
@@ -190,6 +238,11 @@ class Day:
     def run(self):
         start = time.time()
         self.log("start", year=self.year, day=self.day, dry_run=self.dry_run, timeout=self.timeout)
+        if PREWARM:  # start the claude processes now; the prompt is written once the puzzle is fetched
+            self.warm = {}
+            for n, (spec, _) in AGENTS.items():
+                m, _, e = spec.partition(":")
+                self.warm[(n, 1)] = notools.start(m, e, self.dir, self.child_env())
         _, self.known_answers = aoc.fetch(self.year, self.day)
         self.log("fetched", seconds=round(time.time() - start, 1))
         results = {}

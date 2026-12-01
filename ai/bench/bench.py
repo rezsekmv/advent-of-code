@@ -24,6 +24,7 @@ import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import aoc  # noqa: E402
+import notools  # noqa: E402
 
 YEAR = 2025
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -52,6 +53,22 @@ Workflow:
 4. Then do part 2 the same way: python3 submit.py 2 <answer>{one_part}
 Do not read or open submit.py or any file outside this directory. When done, reply DONE."""
 
+# Opt-in variant (AOC_PROMPT=oneshot, not the default): as few tool calls as possible.
+PROMPT_ONESHOT = """Solve Advent of Code {year} day {day} as fast as you can. Speed counts: time is measured
+from now until each correct submission, and every tool call costs time.
+Files here: puzzle.md (the puzzle text; part 2 is already included below part 1), input.txt (my input).
+
+Use as few tool calls as possible:
+1. One Bash call: `cat puzzle.md; head -c 400 input.txt; wc input.txt`.
+2. One Bash call per part that writes the script AND runs it AND submits, e.g.
+   `cat > p1.py <<'EOF'` ... `EOF` then `python3 submit.py 1 "$(python3 p1.py)"` in the same command
+   (standard library only, under 10 seconds on input.txt). Skip example testing unless the puzzle is tricky.
+3. If a submission is wrong, fix and resubmit (at most 4 per part). Part 2 the same way with submit.py 2{one_part}
+Do not read or open submit.py or any file outside this directory. When done, reply DONE."""
+PROMPT_NAME = os.environ.get("AOC_PROMPT") if os.environ.get("AOC_PROMPT") in ("oneshot", "notools") else "default"
+ALLOWED = "Read,Write,Edit,Bash(python3:*),Bash(ls:*),Bash(head:*),Bash(wc:*)" + (
+    ",Bash(cat:*)" if PROMPT_NAME == "oneshot" else "")
+
 
 def child_env():
     # Plain Claude Code with the user's own login; the agents never need the AoC cookie.
@@ -63,9 +80,53 @@ def prepare(day):
     return src, answers
 
 
+def run_notools(variant, day, src, answers, agent_seconds, wd):
+    """One no-tools call per part (like run_day.py), script run with a 10 s limit, answer checked against
+    the hashes. One feedback retry per part when the answer is wrong or the script fails."""
+    model, _, effort = variant.partition(":")
+    puzzle = open(os.path.join(wd, "puzzle.md")).read()
+    inp = open(os.path.join(wd, "input.txt")).read()
+    t0 = time.time()
+    rec = {"model": variant, "prompt": "notools", "day": day, "parts": len(answers), "cost_usd": 0.0, "turns": 0}
+    for p in range(1, len(answers) + 1):
+        feedback, subs, solved = "", 0, None
+        for attempt in range(2):
+            prompt = notools.build_prompt(YEAR, day, p, puzzle, inp, "Write the most direct correct solution.",
+                                          10, feedback)
+            text, meta = notools.send(notools.start(model, effort, wd, child_env()), prompt, agent_seconds)
+            rec["cost_usd"] += meta.get("cost_usd") or 0
+            rec["turns"] += meta.get("turns") or 0
+            code = notools.extract(text)
+            ans, why = None, "no code block"
+            if code:
+                sp = os.path.join(wd, f"solve_p{p}.py")
+                open(sp, "w").write(code)
+                try:
+                    r = subprocess.run([sys.executable, sp], cwd=wd, capture_output=True, text=True, timeout=10)
+                    lines = [x.strip() for x in r.stdout.splitlines() if x.strip()]
+                    ans, why = (lines[-1], "") if r.returncode == 0 and lines else (None, "script error")
+                except subprocess.TimeoutExpired:
+                    why = "script timeout"
+            if ans is not None:
+                subs += 1
+                if ans == answers[p - 1]:
+                    solved = round(time.time() - t0, 1)
+                    break
+                feedback = f"\nYour previous answer {ans} was rejected as wrong. Re-read the puzzle and fix the script."
+            else:
+                feedback = f"\nYour previous attempt failed ({why}). Fix it."
+        rec[f"p{p}_seconds"] = solved
+        rec[f"p{p}_submissions"] = subs
+        if solved is None:
+            break
+    rec["total_seconds"] = round(time.time() - t0, 1)
+    rec["cost_usd"] = round(rec["cost_usd"], 4)
+    return rec
+
+
 def run(variant, day, src, answers, agent_seconds):
     model, _, effort = variant.partition(":")
-    wd = os.path.join(ROOT, f"day{day:02d}", variant.replace(":", "-"))
+    wd = os.path.join(ROOT, f"day{day:02d}", variant.replace(":", "-") + ("-" + PROMPT_NAME if os.environ.get("AOC_PROMPT") else ""))
     if os.path.isdir(wd):
         shutil.rmtree(wd)
     os.makedirs(wd)
@@ -74,13 +135,18 @@ def run(variant, day, src, answers, agent_seconds):
     hashes = {str(i + 1): hashlib.sha256(a.encode()).hexdigest() for i, a in enumerate(answers)}
     with open(os.path.join(wd, "submit.py"), "w") as f:
         f.write(SUBMIT.format(hashes=json.dumps(hashes)))
+    if PROMPT_NAME == "notools":
+        rec = run_notools(variant, day, src, answers, agent_seconds, wd)
+        with open(RESULTS, "a") as f:
+            f.write(json.dumps(rec) + "\n")
+        print(json.dumps(rec), flush=True)
+        return rec
     one_part = "" if len(answers) > 1 else "\n(This day has only one part: skip step 4.)"
-    prompt = PROMPT.format(year=YEAR, day=day, one_part=one_part)
+    prompt = (PROMPT_ONESHOT if PROMPT_NAME == "oneshot" else PROMPT).format(year=YEAR, day=day, one_part=one_part)
     cmd = [CLAUDE, "-p", prompt, "--model", model, "--output-format", "json"]
     if effort:
         cmd += ["--effort", effort]
-    cmd += [
-           "--allowedTools", "Read,Write,Edit,Bash(python3:*),Bash(ls:*),Bash(head:*),Bash(wc:*)"]
+    cmd += ["--allowedTools", ALLOWED]
     t0 = time.time()
     meta = {}
     try:
@@ -98,7 +164,7 @@ def run(variant, day, src, answers, agent_seconds):
     sp = os.path.join(wd, "submissions.jsonl")
     if os.path.exists(sp):
         subs = [json.loads(x) for x in open(sp)]
-    rec = {"model": variant, "day": day, "parts": len(answers), "total_seconds": total, **meta}
+    rec = {"model": variant, "prompt": PROMPT_NAME, "day": day, "parts": len(answers), "total_seconds": total, **meta}
     for p in range(1, len(answers) + 1):
         ps = [s for s in subs if s["part"] == str(p)]
         right = [s for s in ps if s["right"]]
@@ -114,7 +180,7 @@ def summary():
     rows = [json.loads(x) for x in open(RESULTS)]
     by = {}
     for r in rows:
-        by.setdefault(r["model"], []).append(r)
+        by.setdefault(r["model"] + (" [" + r["prompt"] + "]" if r.get("prompt") else ""), []).append(r)
     for model, rs in by.items():
         stars = sum(1 for r in rs for p in (1, 2) if r.get(f"p{p}_seconds") is not None)
         possible = sum(r["parts"] for r in rs)

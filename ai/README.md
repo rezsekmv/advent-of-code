@@ -92,6 +92,12 @@ AOC_SESSION=... python3 run_day.py --year 2025 --day 10 --dry-run  # no submit, 
 
 ## Workflow changelog
 
+- **v6 candidate (2026-12-01), not default yet**: two opt-in prompt variants, `AOC_PROMPT=oneshot` (fewer tool
+  calls; slower and dearer in the benchmark, do not use) and `AOC_PROMPT=notools` (`notools.py`: one `claude -p`
+  call with all tools off, puzzle and input inline, the reply is one python block that the orchestrator runs;
+  optional `AOC_PREWARM=1` starts claude before the puzzle is fetched, no clear gain). 2025 days 1-12, 2 reps,
+  dry-run: results in `bench/2025/results-oneshot.jsonl` (`BENCH_RESULTS`, `AOC_PROMPT=... bench.py`).
+
 - **v5 (2026-12-01)**: one agent instead of two while the puzzles are easy (owner's call after day 1):
   default `AOC_AGENTS` is now a single `sonnet:low`, and the shadow orchestrator is off. Why sonnet and
   not haiku: in the 2025 benchmark haiku was right every time too, but slower (median 11.5 s vs 8.2 s per
