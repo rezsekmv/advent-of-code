@@ -92,6 +92,14 @@ AOC_SESSION=... python3 run_day.py --year 2025 --day 10 --dry-run  # no submit, 
 
 ## Workflow changelog
 
+- **v6 (2026-12-01)**: `AOC_PROMPT=notools` turned on for the live runs (owner: stay on Claude, faster
+  on easy days). First try per part is ONE `claude -p` call with no tools, puzzle and input inline;
+  run_day.py extracts the Python block and runs it. If that answer is wrong or the script fails, the
+  feedback round falls back to the regular tool-using agent. 2025 bench (24 runs each): sonnet:low
+  notools 46/46 stars, median 5.35 s per part vs 9.4 s with tools, about a tenth of the cost; `oneshot`
+  was slower (15.65 s) and pre-warm gave no reliable gain, both stay off. Dry run 2025 day 5: both stars
+  in 6.2 s end to end (2.5 s and 2.9 s per part).
+
 - **v6 candidate (2026-12-01), not default yet**: two opt-in prompt variants, `AOC_PROMPT=oneshot` (fewer tool
   calls; slower and dearer in the benchmark, do not use) and `AOC_PROMPT=notools` (`notools.py`: one `claude -p`
   call with all tools off, puzzle and input inline, the reply is one python block that the orchestrator runs;

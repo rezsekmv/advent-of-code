@@ -108,7 +108,9 @@ class Day:
         spec, style = AGENTS[name]
         model, _, effort = spec.partition(":")
         script = f"solve_{name}_p{part}.py"
-        if NOTOOLS:
+        # notools only for the first try; a feedback round (wrong answer, crash, no code) falls back
+        # to the regular tool-using agent, which can read the puzzle again and test on the example.
+        if NOTOOLS and not feedback:
             return self.run_agent_notools(name, part, feedback, spec, style, model, effort, script)
         prompt = (PROMPT_ONESHOT if ONESHOT else PROMPT).format(
             year=self.year, day=self.day, part=part, style=style, script=script, timeout=self.timeout,
