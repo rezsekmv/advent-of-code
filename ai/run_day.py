@@ -78,6 +78,10 @@ When done, reply with exactly one line: ANSWER: <the value your script printed>"
 ONESHOT = os.environ.get("AOC_PROMPT") == "oneshot"
 NOTOOLS = os.environ.get("AOC_PROMPT") == "notools"   # one call, no tools (see notools.py)
 PREWARM = NOTOOLS and os.environ.get("AOC_PREWARM") == "1"
+# Opt-in (AOC_WARM=1, needs AOC_PROMPT=notools): one persistent stream-json claude process per agent,
+# started before the puzzle unlocks; part 2 and feedback retries are further messages on it.
+WARM = NOTOOLS and os.environ.get("AOC_WARM") == "1"
+WARM_LEAD = 90  # seconds before the unlock to start the processes (idle survival measured up to 180 s)
 TOOLS = "Read,Write,Edit,Bash(python3:*),Bash(ls:*),Bash(head:*),Bash(wc:*)" + (",Bash(cat:*)" if ONESHOT else "")
 
 
@@ -93,6 +97,7 @@ class Day:
         self.dir = aoc.day_dir(year, day)
         self.log_path = os.path.join(self.dir, "log.jsonl")
         self.known_answers = []
+        self.sessions = {}
 
     def log(self, event, **kw):
         rec = {"t": now(), "event": event, **kw}
@@ -108,6 +113,11 @@ class Day:
         spec, style = AGENTS[name]
         model, _, effort = spec.partition(":")
         script = f"solve_{name}_p{part}.py"
+        if WARM:
+            res = self.run_agent_warm(name, part, feedback, spec, style, script)
+            if res is not None:
+                return res
+            # dead process or no code: fall through to the fresh notools call, then the tool agent
         # notools only for the first try; a feedback round (wrong answer, crash, no code) falls back
         # to the regular tool-using agent, which can read the puzzle again and test on the example.
         if NOTOOLS and not feedback:
@@ -169,12 +179,66 @@ class Day:
                  has_code=bool(code), **meta)
         return name, script
 
+    def run_agent_warm(self, name, part, feedback, spec, style, script):
+        """Ask the persistent process. Returns (name, script) / (name, None) like run_agent, or None when
+        the caller must fall back (no live process, timeout, no code block in the reply)."""
+        sess = self.sessions.get(name)
+        if sess is None or not sess.alive():
+            return None
+        with open(os.path.join(self.dir, "puzzle.md")) as f:
+            puzzle = f.read()
+        if feedback and sess.asked:
+            prompt = notools.FEEDBACK_MSG.format(feedback=feedback.strip(), part=part)
+        elif part == 1 or not sess.asked:
+            with open(os.path.join(self.dir, "input.txt")) as f:
+                inp = f.read()
+            text1, _ = notools.split_parts(puzzle)
+            prompt = notools.build_prompt(self.year, self.day, part, text1 if part == 1 else puzzle, inp, style,
+                                          self.timeout, feedback)
+        else:
+            _, text2 = notools.split_parts(puzzle)
+            prompt = (notools.build_next_prompt(part, text2, style, self.timeout, feedback) if text2 else
+                      notools.FEEDBACK_MSG.format(feedback=f"Part {part} puzzle text:\n{puzzle}", part=part))
+        t0 = time.time()
+        self.log("agent_start", agent=name, model=spec, part=part, feedback=bool(feedback), mode="warm")
+        text, meta = sess.ask(prompt, self.agent_seconds)
+        if self.solved.is_set():
+            return name, None
+        code = notools.extract(text) if text else None
+        if text is not None:
+            sess.asked = True
+        self.log("agent_done", agent=name, part=part, seconds=round(time.time() - t0, 1),
+                 has_code=bool(code), mode="warm", **meta)
+        if not code:
+            return None
+        with open(os.path.join(self.dir, script), "w") as f:
+            f.write(code)
+        return name, script
+
+    def start_sessions(self):
+        """Start the persistent processes. A live run first waits until WARM_LEAD seconds before the
+        unlock (05:00 UTC = 06:00 Budapest), so the idle time stays inside the measured survival range."""
+        if not self.dry_run:
+            unlock = dt.datetime(self.year, 12, self.day, 5, 0, 0, tzinfo=dt.timezone.utc).timestamp()
+            wait = unlock - WARM_LEAD - time.time()
+            if wait > 0:
+                self.log("warm_wait", seconds=round(wait))
+                time.sleep(wait)
+        for n, (spec, _) in AGENTS.items():
+            m, _, e = spec.partition(":")
+            self.sessions[n] = notools.Session(m, e, self.dir, self.child_env())
+        self.log("warm_started", agents=list(self.sessions))
+
     def stop_agents(self):
         self.solved.set()
         for name, proc in self.procs.items():
             if proc.poll() is None:
                 proc.kill()
                 self.log("agent_stopped", agent=name, reason="other agent already solved it")
+        for name, sess in self.sessions.items():  # idle sessions (the winner's) stay for part 2
+            if sess.busy:
+                sess.kill()
+                self.log("agent_stopped", agent=name, reason="other agent already solved it", mode="warm")
 
     def run_script(self, script):
         path = os.path.join(self.dir, script)
@@ -238,6 +302,13 @@ class Day:
         return None
 
     def run(self):
+        try:
+            return self._run()
+        finally:
+            for sess in self.sessions.values():  # only the processes started here
+                sess.close()
+
+    def _run(self):
         start = time.time()
         self.log("start", year=self.year, day=self.day, dry_run=self.dry_run, timeout=self.timeout)
         if PREWARM:  # start the claude processes now; the prompt is written once the puzzle is fetched
@@ -245,6 +316,8 @@ class Day:
             for n, (spec, _) in AGENTS.items():
                 m, _, e = spec.partition(":")
                 self.warm[(n, 1)] = notools.start(m, e, self.dir, self.child_env())
+        if WARM:
+            self.start_sessions()
         _, self.known_answers = aoc.fetch(self.year, self.day)
         self.log("fetched", seconds=round(time.time() - start, 1))
         results = {}

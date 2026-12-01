@@ -92,6 +92,16 @@ AOC_SESSION=... python3 run_day.py --year 2025 --day 10 --dry-run  # no submit, 
 
 ## Workflow changelog
 
+- **v7 (2026-12-01)**: opt-in `AOC_WARM=1` (needs `AOC_PROMPT=notools`): one persistent
+  `claude -p --input-format stream-json` process per agent, started before the fetch (a live run waits
+  until 90 s before the 06:00 Budapest unlock first; an idle process survived 30, 90 and 180 s), so the
+  ~1.8 s CLI start-up is paid before the puzzle opens. Part 1 is the first message, part 2 (only the new
+  puzzle text) and feedback retries are further messages on the same process; a dead process or a reply
+  without code falls back to the fresh notools call, then the tool agent. 2025 days 1-12, sonnet:low,
+  dry-run bench, 2 reps each, serial (`bench/2025/results-warm.jsonl`, notes `bench/2025/warm-notes.md`):
+  time to star median part 1 2.05 s vs 3.65 s, part 2 4.2 s vs 7.8 s, both 46/46 stars, no wrong answers,
+  cost the same. Dry run 2025 day 5 end to end: 4.0 s vs 6.2 s.
+
 - **v6 (2026-12-01)**: `AOC_PROMPT=notools` turned on for the live runs (owner: stay on Claude, faster
   on easy days). First try per part is ONE `claude -p` call with no tools, puzzle and input inline;
   run_day.py extracts the Python block and runs it. If that answer is wrong or the script fails, the

@@ -7,9 +7,12 @@ closes stdin once the puzzle text is ready, so the CLI start-up overlaps the puz
 """
 import json
 import os
+import queue
 import re
 import shutil
 import subprocess
+import threading
+import time
 
 CLAUDE = os.environ.get("CLAUDE_BIN") or shutil.which("claude") or "claude"
 MAX_INPUT = 60_000
@@ -79,3 +82,126 @@ def extract(text):
     """Last python code block of the reply (or None)."""
     blocks = re.findall(r"```(?:python|py)?\s*\n(.*?)```", text, flags=re.S)
     return blocks[-1] if blocks else None
+
+
+# ---- Persistent session (AOC_WARM=1) --------------------------------------------------------------
+# One long-lived `claude -p --input-format stream-json` process per agent: the CLI start-up (~1.8 s) is
+# paid before the puzzle unlocks, and part 2 (or a feedback retry) is one more message on the same process,
+# whose context already holds part 1.
+
+PROMPT_NEXT = """Part {part} of the same puzzle is now open. Same rules as before: reply with exactly one
+```python code block and nothing else; the script reads input.txt from the current directory, uses only the
+Python 3 standard library, finishes in under {timeout} seconds, and prints ONLY the part {part} answer on its
+last line. input.txt is unchanged.
+{style}
+{feedback}
+=== new puzzle text ===
+{puzzle}
+"""
+
+FEEDBACK_MSG = """{feedback}
+Reply again with exactly one ```python code block and nothing else (the full corrected script for part {part}).
+"""
+
+
+def split_parts(puzzle):
+    """(part one text, part two text or ''): the live page shows part two only after the first star."""
+    i = puzzle.find("--- Part Two ---")
+    if i < 0:
+        return puzzle, ""
+    return puzzle[:i].rstrip() + "\n", puzzle[i:]
+
+
+def build_next_prompt(part, puzzle_part2, style, timeout, feedback=""):
+    return PROMPT_NEXT.format(part=part, timeout=timeout, style=style, feedback=feedback,
+                              puzzle=puzzle_part2.strip())
+
+
+def stream_command(model, effort=""):
+    cmd = command(model, effort)
+    i = cmd.index("json")  # --output-format json -> stream-json (needs --verbose)
+    cmd[i] = "stream-json"
+    return cmd + ["--input-format", "stream-json", "--verbose"]
+
+
+class Session:
+    """Persistent stream-json claude process. ask() sends one user message and waits for its result."""
+
+    def __init__(self, model, effort, cwd, env):
+        self.busy = False
+        self.dead = False
+        self.asked = False  # True once a reply came back: the context then holds the earlier part
+        self.lines = queue.Queue()
+        self.proc = subprocess.Popen(stream_command(model, effort), cwd=cwd, env=env, stdin=subprocess.PIPE,
+                                     stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        threading.Thread(target=self._pump, daemon=True).start()
+
+    def _pump(self):
+        for line in self.proc.stdout:
+            self.lines.put(line)
+        self.lines.put(None)
+
+    def alive(self):
+        return not self.dead and self.proc.poll() is None
+
+    def ask(self, prompt, timeout):
+        """Returns (reply_text, meta); reply_text is None when the process is dead or timed out."""
+        if not self.alive():
+            return None, {"warm_dead": True}
+        while not self.lines.empty():  # drop stale lines (e.g. an init event) from before this message
+            self.lines.get_nowait()
+        self.busy = True
+        t0 = time.time()
+        try:
+            self.proc.stdin.write(json.dumps({"type": "user", "message": {"role": "user", "content": prompt}}) + "\n")
+            self.proc.stdin.flush()
+            while True:
+                left = timeout - (time.time() - t0)
+                if left <= 0:
+                    self.kill()
+                    return None, {"timeout": True}
+                try:
+                    line = self.lines.get(timeout=left)
+                except queue.Empty:
+                    continue
+                if line is None:
+                    self.dead = True
+                    return None, {"warm_dead": True}
+                if '"type":"result"' not in line:
+                    continue
+                try:
+                    j = json.loads(line)
+                except ValueError:
+                    continue
+                if j.get("type") != "result":
+                    continue
+                if j.get("is_error"):
+                    return None, {"error": str(j.get("result"))[-300:]}
+                return j.get("result") or "", {"cost_usd": j.get("total_cost_usd"), "turns": j.get("num_turns"),
+                                               "warm": True}
+        except (BrokenPipeError, OSError):
+            self.dead = True
+            return None, {"warm_dead": True}
+        finally:
+            self.busy = False
+
+    def kill(self):
+        self.dead = True
+        if self.proc.poll() is None:
+            self.proc.kill()
+        try:
+            self.proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
+
+    def close(self):
+        """End of run: close stdin so the CLI exits by itself, kill it if it does not."""
+        self.dead = True
+        try:
+            self.proc.stdin.close()
+        except OSError:
+            pass
+        try:
+            self.proc.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            self.kill()

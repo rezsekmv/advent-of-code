@@ -86,16 +86,40 @@ def run_notools(variant, day, src, answers, agent_seconds, wd):
     model, _, effort = variant.partition(":")
     puzzle = open(os.path.join(wd, "puzzle.md")).read()
     inp = open(os.path.join(wd, "input.txt")).read()
+    warm = os.environ.get("AOC_WARM") == "1"
+    sess = None
+    if warm:  # started before the clock, like run_day.py does before the unlock; idle 3 s covers the CLI start-up
+        sess = notools.Session(model, effort, wd, child_env())
+        time.sleep(3)
     t0 = time.time()
-    rec = {"model": variant, "prompt": "notools", "day": day, "parts": len(answers), "cost_usd": 0.0, "turns": 0}
+    rec = {"model": variant, "prompt": "notools", "warm": warm, "day": day, "parts": len(answers),
+           "cost_usd": 0.0, "turns": 0}
+    text1, text2 = notools.split_parts(puzzle)  # live: part two text appears only after the first star
     for p in range(1, len(answers) + 1):
         feedback, subs, solved = "", 0, None
         for attempt in range(2):
-            prompt = notools.build_prompt(YEAR, day, p, puzzle, inp, "Write the most direct correct solution.",
-                                          10, feedback)
-            text, meta = notools.send(notools.start(model, effort, wd, child_env()), prompt, agent_seconds)
-            rec["cost_usd"] += meta.get("cost_usd") or 0
-            rec["turns"] += meta.get("turns") or 0
+            style = "Write the most direct correct solution."
+            if warm and sess.asked and feedback:
+                prompt = notools.FEEDBACK_MSG.format(feedback=feedback.strip(), part=p)
+            elif warm and sess.asked and p == 2 and text2:
+                prompt = notools.build_next_prompt(p, text2, style, 10, feedback)
+            else:
+                prompt = notools.build_prompt(YEAR, day, p, text1 if p == 1 else puzzle, inp, style, 10, feedback)
+            if warm:
+                text, meta = sess.ask(prompt, agent_seconds)
+                if text is None:  # dead or timed out: fresh process, as run_day.py does
+                    text, meta = notools.send(notools.start(model, effort, wd, child_env()),
+                                              notools.build_prompt(YEAR, day, p, puzzle, inp, style, 10, feedback),
+                                              agent_seconds)
+                else:
+                    sess.asked = True
+            else:
+                text, meta = notools.send(notools.start(model, effort, wd, child_env()), prompt, agent_seconds)
+            if meta.get("warm"):  # the persistent session reports cumulative cost and turns
+                rec["cost_usd"], rec["turns"] = meta.get("cost_usd") or 0, meta.get("turns") or 0
+            else:
+                rec["cost_usd"] += meta.get("cost_usd") or 0
+                rec["turns"] += meta.get("turns") or 0
             code = notools.extract(text)
             ans, why = None, "no code block"
             if code:
@@ -121,12 +145,14 @@ def run_notools(variant, day, src, answers, agent_seconds, wd):
             break
     rec["total_seconds"] = round(time.time() - t0, 1)
     rec["cost_usd"] = round(rec["cost_usd"], 4)
+    if sess:
+        sess.close()
     return rec
 
 
 def run(variant, day, src, answers, agent_seconds):
     model, _, effort = variant.partition(":")
-    wd = os.path.join(ROOT, f"day{day:02d}", variant.replace(":", "-") + ("-" + PROMPT_NAME if os.environ.get("AOC_PROMPT") else ""))
+    wd = os.path.join(ROOT, f"day{day:02d}", variant.replace(":", "-") + ("-" + PROMPT_NAME if os.environ.get("AOC_PROMPT") else "") + ("-warm" if os.environ.get("AOC_WARM") == "1" else ""))
     if os.path.isdir(wd):
         shutil.rmtree(wd)
     os.makedirs(wd)
