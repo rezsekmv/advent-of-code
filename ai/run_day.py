@@ -82,6 +82,9 @@ PREWARM = NOTOOLS and os.environ.get("AOC_PREWARM") == "1"
 # started before the puzzle unlocks; part 2 and feedback retries are further messages on it.
 WARM = NOTOOLS and os.environ.get("AOC_WARM") == "1"
 WARM_LEAD = 90  # seconds before the unlock to start the processes (idle survival measured up to 180 s)
+# AoC refuses any answer for ~5 s after the previous one was accepted (Máté, 2026-12-01). Waiting it out
+# locally saves the round trip of a refused submit plus the +1 s rounding of the "too recently" path.
+SUBMIT_COOLDOWN = float(os.environ.get("AOC_SUBMIT_COOLDOWN", "5.2"))
 TOOLS = "Read,Write,Edit,Bash(python3:*),Bash(ls:*),Bash(head:*),Bash(wc:*)" + (",Bash(cat:*)" if ONESHOT else "")
 
 
@@ -262,8 +265,14 @@ class Day:
                 ok = str(answer) == self.known_answers[part - 1]
                 return ("right" if ok else "wrong"), 0, f"dry-run, accepted answer {self.known_answers[part - 1]}"
             return "unknown", 0, "dry-run without a known answer"
+        gap = getattr(self, "last_right", 0) + SUBMIT_COOLDOWN - time.time()
+        if gap > 0:
+            self.log("submit_cooldown", part=part, seconds=round(gap, 2))
+            time.sleep(gap)
         while True:
             verdict, wait, msg = aoc.submit(self.year, self.day, part, answer)
+            if verdict == "right":
+                self.last_right = time.time()
             if verdict != "wait":
                 return verdict, wait, msg
             self.log("submit_wait", part=part, seconds=wait)
