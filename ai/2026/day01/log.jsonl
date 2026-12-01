@@ -1,0 +1,17 @@
+{"t": "2026-12-01T05:58:01", "event": "start", "year": 2026, "day": 1, "dry_run": false, "timeout": 10}
+{"t": "2026-12-01T06:00:00", "event": "fetched", "seconds": 118.9}
+{"t": "2026-12-01T06:00:00", "event": "agent_start", "agent": "a", "model": "sonnet:low", "part": 1, "feedback": false}
+{"t": "2026-12-01T06:00:00", "event": "agent_start", "agent": "b", "model": "opus:medium", "part": 1, "feedback": false}
+{"t": "2026-12-01T06:00:09", "event": "agent_done", "agent": "a", "part": 1, "seconds": 9.1, "rc": 0, "cost_usd": 0.1259324, "turns": 5, "claimed": "ANSWER: 281965740"}
+{"t": "2026-12-01T06:00:09", "event": "script_run", "agent": "a", "part": 1, "status": "ok", "seconds": 0.02, "answer": "281965740"}
+{"t": "2026-12-01T06:00:10", "event": "submit", "agent": "a", "part": 1, "answer": "281965740", "verdict": "right", "msg": "That's the right answer!  You are one gold star closer to collecting the present supplies. [Continue to Part Two]"}
+{"t": "2026-12-01T06:00:10", "event": "agent_stopped", "agent": "b", "reason": "other agent already solved it"}
+{"t": "2026-12-01T06:00:10", "event": "part_result", "part": 1, "answer": "281965740", "elapsed": 128.5}
+{"t": "2026-12-01T06:00:10", "event": "agent_start", "agent": "a", "model": "sonnet:low", "part": 2, "feedback": false}
+{"t": "2026-12-01T06:00:10", "event": "agent_start", "agent": "b", "model": "opus:medium", "part": 2, "feedback": false}
+{"t": "2026-12-01T06:00:17", "event": "agent_done", "agent": "a", "part": 2, "seconds": 7.6, "rc": 0, "cost_usd": 0.1285688, "turns": 5, "claimed": "ANSWER: 143638748"}
+{"t": "2026-12-01T06:00:17", "event": "script_run", "agent": "a", "part": 2, "status": "ok", "seconds": 0.02, "answer": "143638748"}
+{"t": "2026-12-01T06:00:18", "event": "submit", "agent": "a", "part": 2, "answer": "143638748", "verdict": "right", "msg": "That's the right answer!  You are one gold star closer to collecting the present supplies.\nYou have completed Day 1! You can [Shareon\n  Bluesky\n  Twitter\n  Mastodon] this victory or [Return to Your Advent Calendar]."}
+{"t": "2026-12-01T06:00:18", "event": "agent_stopped", "agent": "b", "reason": "other agent already solved it"}
+{"t": "2026-12-01T06:00:18", "event": "part_result", "part": 2, "answer": "143638748", "elapsed": 136.9}
+{"t": "2026-12-01T06:00:18", "event": "finish", "results": {"1": "281965740", "2": "143638748"}, "total_seconds": 136.9}
