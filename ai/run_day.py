@@ -37,8 +37,9 @@ STYLES = {
           "and pick an efficient algorithm (memoization, math, graph search, cycle detection, "
           "interval arithmetic) instead of brute force when brute force would be slow."),
 }
-# Two agents, "model[:effort]" each. Override with AOC_AGENTS="sonnet:medium,haiku:low".
-_specs = os.environ.get("AOC_AGENTS", "sonnet:low,opus:medium").split(",")
+# One or two agents, "model[:effort]" each. Default: a single sonnet:low agent (fastest in the
+# 2025 benchmark). For a race of two: AOC_AGENTS="sonnet:low,haiku:low".
+_specs = os.environ.get("AOC_AGENTS", "sonnet:low").split(",")
 AGENTS = {name: (spec.strip(), STYLES[name]) for name, spec in zip("ab", _specs)}
 
 PROMPT = """You are solving Advent of Code {year} day {day}, part {part}, as fast as possible.

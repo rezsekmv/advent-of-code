@@ -92,6 +92,12 @@ AOC_SESSION=... python3 run_day.py --year 2025 --day 10 --dry-run  # no submit, 
 
 ## Workflow changelog
 
+- **v5 (2026-12-01)**: one agent instead of two while the puzzles are easy (owner's call after day 1):
+  default `AOC_AGENTS` is now a single `sonnet:low`, and the shadow orchestrator is off. Why sonnet and
+  not haiku: in the 2025 benchmark haiku was right every time too, but slower (median 11.5 s vs 8.2 s per
+  part, p90 19.2 s vs 15.2 s); it is about 10x cheaper. Day 1 2026: sonnet:low won both parts and opus was
+  only ever stopped. Dry run with the single agent on 2025 day 3: both stars right, 18.1 s end to end.
+
 - **v4 (2026-11-30)**: wrong-answer wait parsed from AoC's wording ("one minute", "5 minutes", "Xs left"),
   submits serialized with a lock and never repeated for a solved part, supervisor agent prompt, shadow
   orchestrator. Live tests on 2016 (old year): day 1 with a deliberate wrong answer first (lockout honoured,
