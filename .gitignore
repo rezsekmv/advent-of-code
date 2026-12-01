@@ -9,3 +9,4 @@ leaderboard
 *.ex
 *.in
 secret.py
+.venv
