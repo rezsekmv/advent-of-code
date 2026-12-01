@@ -84,7 +84,9 @@ WARM = NOTOOLS and os.environ.get("AOC_WARM") == "1"
 WARM_LEAD = 90  # seconds before the unlock to start the processes (idle survival measured up to 180 s)
 # AoC refuses any answer for ~5 s after the previous one was accepted (Máté, 2026-12-01). Waiting it out
 # locally saves the round trip of a refused submit plus the +1 s rounding of the "too recently" path.
-SUBMIT_COOLDOWN = float(os.environ.get("AOC_SUBMIT_COOLDOWN", "5.2"))
+# The clock starts when our "right" response ARRIVES, i.e. after AoC logged the submit, and the next
+# request still has to travel there, so 5.0 here is already slightly more than 5.0 on AoC's side.
+SUBMIT_COOLDOWN = float(os.environ.get("AOC_SUBMIT_COOLDOWN", "5.0"))
 TOOLS = "Read,Write,Edit,Bash(python3:*),Bash(ls:*),Bash(head:*),Bash(wc:*)" + (",Bash(cat:*)" if ONESHOT else "")
 
 
@@ -276,7 +278,8 @@ class Day:
             if verdict != "wait":
                 return verdict, wait, msg
             self.log("submit_wait", part=part, seconds=wait)
-            time.sleep(wait + 1)
+            # "You have Ns left" is whole seconds: short waits are retried in small steps, not +1 s.
+            time.sleep(wait + 0.3 if wait <= 2 else wait + 1)
 
     def solve_part(self, part, rounds=2):
         tried = {}
