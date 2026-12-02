@@ -9,10 +9,15 @@ Usage:
   python3 aoc.py submit <year> <day> <part> <answer>
   python3 aoc.py answers <year> <day>           # answers already accepted for this account
 """
+import datetime as dt
 import html
+import http.client
 import os
 import re
+import socket
+import ssl
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -30,7 +35,12 @@ def day_dir(year, day):
     return path
 
 
-def _request(url, data=None):
+HOST = "adventofcode.com"
+_CTX = ssl.create_default_context()
+LAST_RTT = 0.04  # seconds, round trip of the last POST (submit); used to aim the part 2 submit
+
+
+def _headers():
     session = os.environ.get("AOC_SESSION", "").strip()
     session_file = os.path.join(HERE, ".aoc-session")
     if not session and os.path.exists(session_file):
@@ -38,14 +48,82 @@ def _request(url, data=None):
             session = f.read().strip()
     if not session:
         sys.exit("No AoC session: set AOC_SESSION or put the cookie into ai/.aoc-session")
-    headers = {"Cookie": f"session={session}", "User-Agent": USER_AGENT}
-    body = None
-    if data is not None:
-        body = urllib.parse.urlencode(data).encode()
-        headers["Content-Type"] = "application/x-www-form-urlencoded"
-    req = urllib.request.Request(url, data=body, headers=headers)
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        return resp.read().decode("utf-8")
+    return {"Cookie": f"session={session}", "User-Agent": USER_AGENT}
+
+
+class Conn:
+    """Keep-alive HTTPS connection. A new connection costs ~250 ms (DNS + TCP + TLS 1.3) from this Mac, a request
+    on a warm one ~1 round trip (~120 ms). One request at a time per object (the lock)."""
+
+    def __init__(self):
+        self.c = None
+        self.lock = threading.Lock()
+
+    def connect(self):
+        self.close()
+        c = http.client.HTTPSConnection(HOST, context=_CTX, timeout=20)
+        c.connect()
+        c.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        self.c = c
+
+    def close(self):
+        if self.c is not None:
+            try:
+                self.c.close()
+            except OSError:
+                pass
+            self.c = None
+
+    def request(self, path, data=None):
+        headers = _headers()
+        body = None
+        if data is not None:
+            body = urllib.parse.urlencode(data).encode()
+            headers["Content-Type"] = "application/x-www-form-urlencoded"
+        with self.lock:
+            for attempt in (0, 1):
+                try:
+                    if self.c is None:
+                        self.connect()
+                    t0 = time.time()
+                    self.c.request("POST" if body is not None else "GET", path, body=body, headers=headers)
+                    resp = self.c.getresponse()
+                    raw = resp.read()
+                    break
+                except (http.client.RemoteDisconnected, BrokenPipeError, ConnectionResetError):
+                    # stale keep-alive connection (the server closed it while idle): reconnect once
+                    self.close()
+                    if attempt:
+                        raise
+                except (http.client.HTTPException, OSError):
+                    self.close()
+                    raise
+        global LAST_RTT
+        if body is not None:
+            LAST_RTT = time.time() - t0
+        if resp.status >= 300:  # urllib raised HTTPError for 4xx/5xx; redirects are not expected on these paths
+            raise urllib.error.HTTPError(BASE + path, resp.status, resp.reason, resp.headers, None)
+        return raw.decode("utf-8")
+
+
+_pool = {}
+
+
+def conn(name="main"):
+    return _pool.setdefault(name, Conn())
+
+
+def warm(*names):
+    """Open the named connections now (call ~2 s before the unlock)."""
+    for n in names:
+        try:
+            conn(n).connect()
+        except OSError:
+            pass
+
+
+def _request(url, data=None, name="main"):
+    return conn(name).request(url[len(BASE):], data)
 
 
 def html_to_text(fragment):
@@ -62,8 +140,7 @@ def html_to_text(fragment):
     return html.unescape(text).strip() + "\n"
 
 
-def fetch_puzzle(year, day):
-    page = _request(f"{BASE}/{year}/day/{int(day)}")
+def parse_page(page):
     articles = re.findall(r"<article[^>]*>(.*?)</article>", page, flags=re.S)
     if not articles:
         raise RuntimeError("no puzzle article on the page")
@@ -71,30 +148,108 @@ def fetch_puzzle(year, day):
     return "\n".join(html_to_text(a) for a in articles), answers
 
 
-def fetch(year, day, wait=True, max_wait=600):
-    """Fetch puzzle + input. Before unlock AoC answers 404: poll until it opens."""
-    d = day_dir(year, day)
-    deadline = time.time() + max_wait
-    while True:
+def fetch_puzzle(year, day):
+    return parse_page(_request(f"{BASE}/{year}/day/{int(day)}"))
+
+
+def sleep_until(t):
+    """time.sleep overshoots by 70-150 ms on this Mac (timer coalescing, measured 2026-12-02), so sleep coarsely and
+    spin for the last 0.25 s (busy wait overshoot: < 0.1 ms)."""
+    left = t - time.time() - 0.25
+    if left > 0:
+        time.sleep(left)
+    while time.time() < t:
+        pass
+
+
+def unlock_epoch(year, day):
+    return dt.datetime(int(year), 12, int(day), 5, 0, 0, tzinfo=dt.timezone.utc).timestamp()
+
+
+# Gentle polling around the unlock: ONE poller per resource (page, input) on its own warm connection, one attempt
+# every POLL_STEP s (0.2 s), the two resources offset by half a step, so about 10 requests/s in total. The first attempt
+# leaves POLL_LEAD s before the unlock (it needs ~60 ms to reach the server). After POLL_WINDOW s: 1 s polling.
+# CLOCK_BEHIND: how many seconds this Mac's clock is behind true time (`sntp time.apple.com`: +0.042 on 2026-12-02).
+POLL_LEAD = float(os.environ.get("AOC_POLL_LEAD", "0.10"))
+POLL_STEP = float(os.environ.get("AOC_POLL_STEP", "0.2"))
+POLL_WINDOW = 3.0
+CLOCK_BEHIND = float(os.environ.get("AOC_CLOCK_BEHIND", "0"))
+
+
+def _poll(path, i, unlock, out, stop, wake):
+    c = Conn()
+    sleep_until(unlock - 2.0)  # connect 2 s before the unlock (DNS + TCP + TLS are paid before it)
+    try:
+        c.connect()
+    except OSError:
+        pass
+    nxt = unlock - POLL_LEAD + CLOCK_BEHIND + i * POLL_STEP / 2
+    while not stop.is_set():
+        sleep_until(nxt)
         try:
-            puzzle, answers = fetch_puzzle(year, day)
-            break
-        except (urllib.error.URLError, TimeoutError, RuntimeError, ConnectionError) as e:
-            # 404 before unlock, or 5xx / timeouts when the server lags at 06:00: retry every 1 s.
-            code = getattr(e, "code", None)
-            if code in (400, 401, 403):
-                raise
-            if wait and time.time() < deadline:
-                time.sleep(1)
-                continue
-            raise
+            out[path] = c.request(path)
+            wake.set()
+            return
+        except urllib.error.HTTPError as e:
+            if e.code in (400, 401, 403):
+                out[path] = e
+                wake.set()
+                return
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError, http.client.HTTPException):
+            pass
+        if time.time() > unlock + POLL_WINDOW:
+            stop.wait(1)  # outside the window: 1 s polling
+            nxt = time.time()
+        else:
+            nxt += POLL_STEP
+
+
+def fetch(year, day, wait=True, max_wait=600):
+    """Fetch puzzle + input. Before unlock AoC answers 404: poll tightly around the unlock instant, page and input
+    in parallel on warm connections. Without `wait`, or after the unlock, a plain request."""
+    d = day_dir(year, day)
+    inp = os.path.join(d, "input.txt")
+    page_path = f"/{year}/day/{int(day)}"
+    paths = [page_path] + ([] if os.path.exists(inp) else [page_path + "/input"])
+    unlock = unlock_epoch(year, day)
+    out, stop, wake = {}, threading.Event(), threading.Event()
+    if wait and time.time() < unlock + 1:
+        threads = [threading.Thread(target=_poll, args=(p, i, unlock, out, stop, wake), daemon=True)
+                   for i, p in enumerate(paths)]
+        for t in threads:
+            t.start()
+        deadline = time.time() + max_wait
+        while not all(p in out for p in paths):
+            if time.time() > deadline:
+                stop.set()
+                raise TimeoutError("puzzle did not unlock in time")
+            wake.wait(1)  # woken by a poller, no timer slack
+            wake.clear()
+        stop.set()
+    else:  # already unlocked (part 2 refetch, dry runs): sequential requests on the warm main connection
+        deadline = time.time() + max_wait
+        for p in paths:
+            while True:
+                try:
+                    out[p] = conn().request(p)
+                    break
+                except (urllib.error.URLError, TimeoutError, ConnectionError, OSError, http.client.HTTPException) as e:
+                    if getattr(e, "code", None) in (400, 401, 403):
+                        out[p] = e
+                        break
+                    if wait and time.time() < deadline:
+                        time.sleep(1)
+                        continue
+                    raise
+    for p in paths:
+        if isinstance(out[p], Exception):
+            raise out[p]
+    puzzle, answers = parse_page(out[page_path])
     with open(os.path.join(d, "puzzle.md"), "w") as f:
         f.write(puzzle)
-    inp = os.path.join(d, "input.txt")
-    if not os.path.exists(inp):
-        text = _request(f"{BASE}/{year}/day/{int(day)}/input")
+    if len(paths) > 1:
         with open(inp, "w") as f:
-            f.write(text)
+            f.write(out[paths[1]])
     return d, answers
 
 
@@ -127,7 +282,8 @@ def submit(year, day, part, answer):
         if os.path.exists(marker):
             with open(marker) as f:
                 return "done", 0, f"already solved by another pipeline: {f.read().strip()}"
-        page = _request(f"{BASE}/{year}/day/{int(day)}/answer", {"level": str(part), "answer": str(answer)})
+        page = _request(f"{BASE}/{year}/day/{int(day)}/answer", {"level": str(part), "answer": str(answer)},
+                        name="submit")
         m = re.search(r"<article[^>]*>(.*?)</article>", page, flags=re.S)
         msg = html_to_text(m.group(1)) if m else page[:500]
         if "That's the right answer" in msg:

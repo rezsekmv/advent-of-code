@@ -22,6 +22,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 
@@ -87,6 +88,12 @@ WARM_LEAD = 90  # seconds before the unlock to start the processes (idle surviva
 # The clock starts when our "right" response ARRIVES, i.e. after AoC logged the submit, and the next
 # request still has to travel there, so 5.0 here is already slightly more than 5.0 on AoC's side.
 SUBMIT_COOLDOWN = float(os.environ.get("AOC_SUBMIT_COOLDOWN", "5.0"))
+# Fire the first part 2 submit this many seconds BEFORE the computed cooldown end (a refused submit is retried at once
+# on the warm connection, so firing early costs one round trip at worst). 0 = aim at the estimated cooldown end.
+SUBMIT_EARLY = float(os.environ.get("AOC_SUBMIT_EARLY", "0.0"))
+# The warm claude process needs no files: run it outside any CLAUDE.md tree (inside this clone's parents the CLI loads
+# ~20k tokens of project instructions; measured 2026-12-02: 21.8k vs 2.4k prompt tokens, first token ~100 ms sooner).
+CLAUDE_CWD = os.environ.get("AOC_CLAUDE_CWD") or os.path.join(tempfile.gettempdir(), "aoc-claude-cwd")
 TOOLS = "Read,Write,Edit,Bash(python3:*),Bash(ls:*),Bash(head:*),Bash(wc:*)" + (",Bash(cat:*)" if ONESHOT else "")
 
 
@@ -105,7 +112,7 @@ class Day:
         self.sessions = {}
 
     def log(self, event, **kw):
-        rec = {"t": now(), "event": event, **kw}
+        rec = {"t": now(), "ts": round(time.time(), 3), "event": event, **kw}
         with open(self.log_path, "a") as f:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
         print(json.dumps(rec, ensure_ascii=False), flush=True)
@@ -229,9 +236,14 @@ class Day:
             if wait > 0:
                 self.log("warm_wait", seconds=round(wait))
                 time.sleep(wait)
+        os.makedirs(CLAUDE_CWD, exist_ok=True)
         for n, (spec, _) in AGENTS.items():
             m, _, e = spec.partition(":")
-            self.sessions[n] = notools.Session(m, e, self.dir, self.child_env())
+            self.sessions[n] = notools.Session(m, e, CLAUDE_CWD, self.child_env())
+        # keep-alive connections for the part 1 submit and the part 2 refetch, opened ~1.5 s before the unlock
+        unlock = aoc.unlock_epoch(self.year, self.day)
+        threading.Thread(target=lambda: (aoc.sleep_until(unlock - 1.5), aoc.warm("submit", "main")),
+                         daemon=True).start()
         self.log("warm_started", agents=list(self.sessions))
 
     def stop_agents(self):
@@ -267,19 +279,31 @@ class Day:
                 ok = str(answer) == self.known_answers[part - 1]
                 return ("right" if ok else "wrong"), 0, f"dry-run, accepted answer {self.known_answers[part - 1]}"
             return "unknown", 0, "dry-run without a known answer"
-        gap = getattr(self, "last_right", 0) + SUBMIT_COOLDOWN - time.time()
-        if gap > 0:
-            self.log("submit_cooldown", part=part, seconds=round(gap, 2))
-            time.sleep(gap)
+        if getattr(self, "last_right", 0):
+            # last_right = when the "right" response ARRIVED; AoC logged it about half a round trip earlier, so the
+            # cooldown ends at last_right + COOLDOWN - rtt/2 on AoC's clock, and a request needs another rtt/2 to get
+            # there: leave at last_right + COOLDOWN - rtt.
+            send_at = self.last_right + SUBMIT_COOLDOWN - self.last_right_rtt - SUBMIT_EARLY
+            if send_at > time.time():
+                self.log("submit_cooldown", part=part, seconds=round(send_at - time.time(), 2))
+                aoc.sleep_until(send_at)  # time.sleep overshoots by 70-150 ms on this Mac
+        tries, prev = 0, None
         while True:
             verdict, wait, msg = aoc.submit(self.year, self.day, part, answer)
             if verdict == "right":
                 self.last_right = time.time()
+                self.last_right_rtt = aoc.LAST_RTT
             if verdict != "wait":
                 return verdict, wait, msg
-            self.log("submit_wait", part=part, seconds=wait)
-            # "You have Ns left" is whole seconds: short waits are retried in small steps, not +1 s.
-            time.sleep(wait + 0.3 if wait <= 2 else wait + 1)
+            tries += 1
+            self.log("submit_wait", part=part, seconds=wait, tries=tries)
+            # "You have Ns left" is whole seconds and a refused submit costs one warm round trip: while <= 2 s are
+            # left, just retry at once. If the number goes UP, a refused submit restarted the clock: back off.
+            if wait <= 2 and tries <= 25 and (prev is None or wait <= prev):
+                prev = wait
+                continue
+            prev = wait
+            time.sleep(wait + 1)
 
     def solve_part(self, part, rounds=2):
         tried = {}

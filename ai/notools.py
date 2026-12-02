@@ -121,7 +121,11 @@ def stream_command(model, effort=""):
     cmd = command(model, effort)
     i = cmd.index("json")  # --output-format json -> stream-json (needs --verbose)
     cmd[i] = "stream-json"
-    return cmd + ["--input-format", "stream-json", "--verbose"]
+    # partial messages: the code block can be taken the moment its closing fence streams in
+    return cmd + ["--input-format", "stream-json", "--verbose", "--include-partial-messages"]
+
+
+FENCE = re.compile(r"```(?:python|py)?\s*\n.*?```", re.S)
 
 
 class Session:
@@ -129,6 +133,7 @@ class Session:
 
     def __init__(self, model, effort, cwd, env):
         self.busy = False
+        self.owed = False  # an early-returned reply whose final result line has not been read yet
         self.dead = False
         self.asked = False  # True once a reply came back: the context then holds the earlier part
         self.lines = queue.Queue()
@@ -144,14 +149,32 @@ class Session:
     def alive(self):
         return not self.dead and self.proc.poll() is None
 
+    def _drain_owed(self):
+        """After an early return the reply's remaining stream lines (and its result) are still coming."""
+        t0 = time.time()
+        while self.owed and time.time() - t0 < 10:
+            try:
+                line = self.lines.get(timeout=1)
+            except queue.Empty:
+                continue
+            if line is None:
+                self.dead = True
+                return
+            if '"type":"result"' in line:
+                self.owed = False
+        self.owed = False
+
     def ask(self, prompt, timeout):
-        """Returns (reply_text, meta); reply_text is None when the process is dead or timed out."""
+        """Returns (reply_text, meta); reply_text is None when the process is dead or timed out.
+        The reply is returned as soon as the first code block is closed (meta["early"]), not at the result line."""
         if not self.alive():
             return None, {"warm_dead": True}
+        self._drain_owed()
         while not self.lines.empty():  # drop stale lines (e.g. an init event) from before this message
             self.lines.get_nowait()
         self.busy = True
         t0 = time.time()
+        text = ""
         try:
             self.proc.stdin.write(json.dumps({"type": "user", "message": {"role": "user", "content": prompt}}) + "\n")
             self.proc.stdin.flush()
@@ -167,6 +190,16 @@ class Session:
                 if line is None:
                     self.dead = True
                     return None, {"warm_dead": True}
+                if '"text_delta"' in line:
+                    try:
+                        j = json.loads(line)
+                        text += j["event"]["delta"]["text"]
+                    except (ValueError, KeyError, TypeError):
+                        continue
+                    if "```" in text and FENCE.search(text):
+                        self.owed = True
+                        return text, {"warm": True, "early": True, "first_block_s": round(time.time() - t0, 3)}
+                    continue
                 if '"type":"result"' not in line:
                     continue
                 try:
