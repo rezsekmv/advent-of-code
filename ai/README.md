@@ -92,6 +92,10 @@ AOC_SESSION=... python3 run_day.py --year 2025 --day 10 --dry-run  # no submit, 
 
 ## Workflow changelog
 
+- **v8 (2026-12-02)**: `start_day.sh` starts the shadow orchestrator only when `AOC_SHADOW=1`. The old
+  check (`-n "$AOC_SHADOW"`) treated `AOC_SHADOW=0` as on, so on day 2 a shadow run started although it
+  was meant to be off, and spent tokens next to the main pipeline. Ignoring that setting is now fixed.
+
 - **v7 (2026-12-01)**: opt-in `AOC_WARM=1` (needs `AOC_PROMPT=notools`): one persistent
   `claude -p --input-format stream-json` process per agent, started before the fetch (a live run waits
   until 90 s before the 06:00 Budapest unlock first; an idle process survived 30, 90 and 180 s), so the
