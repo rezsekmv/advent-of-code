@@ -1,0 +1,16 @@
+{"t": "2026-12-02T05:58:01", "event": "start", "year": 2026, "day": 2, "dry_run": false, "timeout": 10}
+{"t": "2026-12-02T05:58:01", "event": "warm_wait", "seconds": 29}
+{"t": "2026-12-02T05:58:30", "event": "warm_started", "agents": ["a"]}
+{"t": "2026-12-02T06:00:00", "event": "fetched", "seconds": 119.1}
+{"t": "2026-12-02T06:00:00", "event": "agent_start", "agent": "a", "model": "sonnet:low", "part": 1, "feedback": false, "mode": "warm"}
+{"t": "2026-12-02T06:00:02", "event": "agent_done", "agent": "a", "part": 1, "seconds": 1.5, "has_code": true, "mode": "warm", "cost_usd": 0.088244, "turns": 1, "warm": true}
+{"t": "2026-12-02T06:00:02", "event": "script_run", "agent": "a", "part": 1, "status": "ok", "seconds": 0.02, "answer": "3625"}
+{"t": "2026-12-02T06:00:02", "event": "submit", "agent": "a", "part": 1, "answer": "3625", "verdict": "right", "msg": "That's the right answer!  You are one gold star closer to collecting the present supplies. [Continue to Part Two]"}
+{"t": "2026-12-02T06:00:02", "event": "part_result", "part": 1, "answer": "3625", "elapsed": 121.0}
+{"t": "2026-12-02T06:00:02", "event": "agent_start", "agent": "a", "model": "sonnet:low", "part": 2, "feedback": false, "mode": "warm"}
+{"t": "2026-12-02T06:00:04", "event": "agent_done", "agent": "a", "part": 2, "seconds": 1.8, "has_code": true, "mode": "warm", "cost_usd": 0.097983, "turns": 1, "warm": true}
+{"t": "2026-12-02T06:00:04", "event": "script_run", "agent": "a", "part": 2, "status": "ok", "seconds": 0.02, "answer": "6007"}
+{"t": "2026-12-02T06:00:04", "event": "submit_cooldown", "part": 2, "seconds": 2.76}
+{"t": "2026-12-02T06:00:08", "event": "submit", "agent": "a", "part": 2, "answer": "6007", "verdict": "right", "msg": "That's the right answer!  You are one gold star closer to collecting the present supplies.\nYou have completed Day 2! You can [Shareon\n  Bluesky\n  Twitter\n  Mastodon] this victory or [Return to Your Advent Calendar]."}
+{"t": "2026-12-02T06:00:08", "event": "part_result", "part": 2, "answer": "6007", "elapsed": 126.6}
+{"t": "2026-12-02T06:00:08", "event": "finish", "results": {"1": "3625", "2": "6007"}, "total_seconds": 126.6}
