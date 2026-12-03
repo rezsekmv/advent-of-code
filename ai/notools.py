@@ -104,6 +104,19 @@ Reply again with exactly one ```python code block and nothing else (the full cor
 """
 
 
+# AOC_TERSE=1 (v10, 2026-12-03): the reply must start with the code fence, no prose. Speed probe on
+# 2026 days 1-3 (3 reps, sonnet:low warm): fence close median 1.29 s / 1.67 s vs 2.03 s / 3.03 s, 0 wrong
+# in 18 units; no gain on a day where the model thinks first (day 3). Unset or 0 = the previous prompts.
+TERSE = os.environ.get("AOC_TERSE") == "1"
+TERSE_SUFFIX = "\nStart your reply with ```python on the very first line. No explanation before or after the code."
+if TERSE:
+    SYSTEM = ("You solve Advent of Code puzzles. Your reply starts with ```python immediately: "
+              "code only, no prose, no comments.")
+    PROMPT += TERSE_SUFFIX
+    PROMPT_NEXT += TERSE_SUFFIX
+    FEEDBACK_MSG += TERSE_SUFFIX
+
+
 def split_parts(puzzle):
     """(part one text, part two text or ''): the live page shows part two only after the first star."""
     i = puzzle.find("--- Part Two ---")

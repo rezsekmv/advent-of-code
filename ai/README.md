@@ -92,6 +92,15 @@ AOC_SESSION=... python3 run_day.py --year 2025 --day 10 --dry-run  # no submit, 
 
 ## Workflow changelog
 
+- **v10 (2026-12-03)**: `AOC_TERSE=1` (opt-in, needs `AOC_PROMPT=notools`): the system prompt and every
+  message ask for a reply that starts with the ```python fence, with no prose. Why: day 3's slow call
+  (4.8 s) was the model thinking before writing, which no CLI switch turns off (tried `MAX_THINKING_TOKENS=0`,
+  `CLAUDE_CODE_DISABLE_THINKING=1`, `CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING=1`, `alwaysThinkingEnabled:false`,
+  `--thinking disabled`), so the only lever left is the text written around the code. Speed probe on 2026
+  days 1-3, 3 reps, sonnet:low warm, time to fence close median part 1 / part 2: 1.29 s / 1.67 s vs
+  2.03 s / 3.03 s, 0 wrong in 18 units; on day 3 alone no gain (thinking dominates). haiku (2.89 / 3.76 s,
+  2 wrong on 2025) and opus were not faster. Dry run 2026 day 3 with the flag: both stars right.
+
 - **v8 (2026-12-02)**: `start_day.sh` starts the shadow orchestrator only when `AOC_SHADOW=1`. The old
   check (`-n "$AOC_SHADOW"`) treated `AOC_SHADOW=0` as on, so on day 2 a shadow run started although it
   was meant to be off, and spent tokens next to the main pipeline. Ignoring that setting is now fixed.
