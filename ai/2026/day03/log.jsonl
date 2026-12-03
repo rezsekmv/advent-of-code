@@ -1,0 +1,15 @@
+{"t": "2026-12-03T05:58:01", "ts": 1796273881.444, "event": "start", "year": 2026, "day": 3, "dry_run": false, "timeout": 10}
+{"t": "2026-12-03T05:58:01", "ts": 1796273881.445, "event": "warm_wait", "seconds": 29}
+{"t": "2026-12-03T05:58:30", "ts": 1796273910.159, "event": "warm_started", "agents": ["a"]}
+{"t": "2026-12-03T06:00:00", "ts": 1796274000.253, "event": "fetched", "seconds": 118.8}
+{"t": "2026-12-03T06:00:00", "ts": 1796274000.259, "event": "agent_start", "agent": "a", "model": "sonnet:low", "part": 1, "feedback": false, "mode": "warm"}
+{"t": "2026-12-03T06:00:05", "ts": 1796274005.044, "event": "agent_done", "agent": "a", "part": 1, "seconds": 4.8, "has_code": true, "mode": "warm", "warm": true, "early": true, "first_block_s": 4.783}
+{"t": "2026-12-03T06:00:05", "ts": 1796274005.081, "event": "script_run", "agent": "a", "part": 1, "status": "ok", "seconds": 0.03, "answer": "398"}
+{"t": "2026-12-03T06:00:05", "ts": 1796274005.247, "event": "submit", "agent": "a", "part": 1, "answer": "398", "verdict": "right", "msg": "That's the right answer!  You are one gold star closer to collecting the present supplies. [Continue to Part Two]"}
+{"t": "2026-12-03T06:00:05", "ts": 1796274005.248, "event": "part_result", "part": 1, "answer": "398", "elapsed": 123.8}
+{"t": "2026-12-03T06:00:05", "ts": 1796274005.38, "event": "agent_start", "agent": "a", "model": "sonnet:low", "part": 2, "feedback": false, "mode": "warm"}
+{"t": "2026-12-03T06:00:09", "ts": 1796274009.706, "event": "agent_done", "agent": "a", "part": 2, "seconds": 4.3, "has_code": true, "mode": "warm", "warm": true, "early": true, "first_block_s": 4.325}
+{"t": "2026-12-03T06:00:10", "ts": 1796274010.441, "event": "script_run", "agent": "a", "part": 2, "status": "ok", "seconds": 0.73, "answer": "2076"}
+{"t": "2026-12-03T06:00:10", "ts": 1796274010.609, "event": "submit", "agent": "a", "part": 2, "answer": "2076", "verdict": "right", "msg": "That's the right answer!  You are one gold star closer to collecting the present supplies.\nYou have completed Day 3! You can [Shareon\n  Bluesky\n  Twitter\n  Mastodon] this victory or [Return to Your Advent Calendar]."}
+{"t": "2026-12-03T06:00:10", "ts": 1796274010.61, "event": "part_result", "part": 2, "answer": "2076", "elapsed": 129.2}
+{"t": "2026-12-03T06:00:10", "ts": 1796274010.61, "event": "finish", "results": {"1": "398", "2": "2076"}, "total_seconds": 129.2}
