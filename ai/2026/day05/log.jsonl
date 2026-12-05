@@ -1,0 +1,16 @@
+{"t": "2026-12-05T05:58:00", "ts": 1796446680.458, "event": "start", "year": 2026, "day": 5, "dry_run": false, "timeout": 10}
+{"t": "2026-12-05T05:58:00", "ts": 1796446680.458, "event": "warm_wait", "seconds": 30}
+{"t": "2026-12-05T05:58:30", "ts": 1796446710.156, "event": "warm_started", "agents": ["a"]}
+{"t": "2026-12-05T06:00:00", "ts": 1796446800.23, "event": "fetched", "seconds": 119.8}
+{"t": "2026-12-05T06:00:00", "ts": 1796446800.233, "event": "agent_start", "agent": "a", "model": "sonnet:low", "part": 1, "feedback": false, "mode": "warm"}
+{"t": "2026-12-05T06:00:03", "ts": 1796446803.21, "event": "agent_done", "agent": "a", "part": 1, "seconds": 3.0, "has_code": true, "mode": "warm", "warm": true, "early": true, "first_block_s": 2.976}
+{"t": "2026-12-05T06:00:03", "ts": 1796446803.258, "event": "script_run", "agent": "a", "part": 1, "status": "ok", "seconds": 0.05, "answer": "19034"}
+{"t": "2026-12-05T06:00:03", "ts": 1796446803.43, "event": "submit", "agent": "a", "part": 1, "answer": "19034", "verdict": "right", "msg": "That's the right answer!  You are one gold star closer to collecting the present supplies. [Continue to Part Two]"}
+{"t": "2026-12-05T06:00:03", "ts": 1796446803.431, "event": "part_result", "part": 1, "answer": "19034", "elapsed": 123.0}
+{"t": "2026-12-05T06:00:03", "ts": 1796446803.564, "event": "agent_start", "agent": "a", "model": "sonnet:low", "part": 2, "feedback": false, "mode": "warm"}
+{"t": "2026-12-05T06:00:06", "ts": 1796446806.119, "event": "agent_done", "agent": "a", "part": 2, "seconds": 2.6, "has_code": true, "mode": "warm", "warm": true, "early": true, "first_block_s": 2.554}
+{"t": "2026-12-05T06:00:06", "ts": 1796446806.204, "event": "script_run", "agent": "a", "part": 2, "status": "ok", "seconds": 0.08, "answer": "41401153"}
+{"t": "2026-12-05T06:00:06", "ts": 1796446806.204, "event": "submit_cooldown", "part": 2, "seconds": 2.06}
+{"t": "2026-12-05T06:00:08", "ts": 1796446808.439, "event": "submit", "agent": "a", "part": 2, "answer": "41401153", "verdict": "right", "msg": "That's the right answer!  You are one gold star closer to collecting the present supplies.\nYou have completed Day 5! You can [Shareon\n  Bluesky\n  Twitter\n  Mastodon] this victory or [Return to Your Advent Calendar]."}
+{"t": "2026-12-05T06:00:08", "ts": 1796446808.441, "event": "part_result", "part": 2, "answer": "41401153", "elapsed": 128.0}
+{"t": "2026-12-05T06:00:08", "ts": 1796446808.441, "event": "finish", "results": {"1": "19034", "2": "41401153"}, "total_seconds": 128.0}
