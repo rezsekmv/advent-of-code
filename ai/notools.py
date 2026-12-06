@@ -188,6 +188,7 @@ class Session:
         self.busy = True
         t0 = time.time()
         text = ""
+        trace = {}  # first thinking / first text event, seconds after the send: observation only
         try:
             self.proc.stdin.write(json.dumps({"type": "user", "message": {"role": "user", "content": prompt}}) + "\n")
             self.proc.stdin.flush()
@@ -203,7 +204,11 @@ class Session:
                 if line is None:
                     self.dead = True
                     return None, {"warm_dead": True}
+                if "think_s" not in trace and ('"thinking_delta"' in line or '"type":"thinking"' in line):
+                    trace["think_s"] = round(time.time() - t0, 3)
                 if '"text_delta"' in line:
+                    if "text_s" not in trace:
+                        trace["text_s"] = round(time.time() - t0, 3)
                     try:
                         j = json.loads(line)
                         text += j["event"]["delta"]["text"]
@@ -211,7 +216,7 @@ class Session:
                         continue
                     if "```" in text and FENCE.search(text):
                         self.owed = True
-                        return text, {"warm": True, "early": True, "first_block_s": round(time.time() - t0, 3)}
+                        return text, {"warm": True, "early": True, "first_block_s": round(time.time() - t0, 3), **trace}
                     continue
                 if '"type":"result"' not in line:
                     continue
@@ -224,7 +229,7 @@ class Session:
                 if j.get("is_error"):
                     return None, {"error": str(j.get("result"))[-300:]}
                 return j.get("result") or "", {"cost_usd": j.get("total_cost_usd"), "turns": j.get("num_turns"),
-                                               "warm": True}
+                                               "warm": True, **trace}
         except (BrokenPipeError, OSError):
             self.dead = True
             return None, {"warm_dead": True}

@@ -92,6 +92,12 @@ AOC_SESSION=... python3 run_day.py --year 2025 --day 10 --dry-run  # no submit, 
 
 ## Workflow changelog
 
+- **v11 (2026-12-06)**: the warm session logs `think_s` (first thinking event) and `text_s` (first text
+  event), in seconds after the message was sent, on the `agent_done` line. Thinking time is
+  `text_s - think_s`; a missing `think_s` means no thinking block. Observation only, the early return is
+  unchanged. Why: part 1 model time grew three days running (2.6, 3.0, 3.9 s) and day 6 part 2 took 10.2 s,
+  with no way to tell thinking from writing. Dry run 2025 day 3: both stars right.
+
 - **v10 (2026-12-03)**: `AOC_TERSE=1` (opt-in, needs `AOC_PROMPT=notools`): the system prompt and every
   message ask for a reply that starts with the ```python fence, with no prose. Why: day 3's slow call
   (4.8 s) was the model thinking before writing, which no CLI switch turns off (tried `MAX_THINKING_TOKENS=0`,
