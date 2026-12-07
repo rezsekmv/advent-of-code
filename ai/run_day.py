@@ -42,6 +42,10 @@ STYLES = {
 # One or two agents, "model[:effort]" each. Default: a single sonnet:low agent (fastest in the
 # 2025 benchmark). For a race of two: AOC_AGENTS="sonnet:low,haiku:low".
 _specs = os.environ.get("AOC_AGENTS", "sonnet:low").split(",")
+# v13: up to AOC_CRASH_ROUNDS extra feedback rounds while no answer was rejected. A crashed script
+# costs nothing at AoC (nothing is submitted), so retrying is free until a wrong answer brings a lockout.
+# Offline bench, 2026 day 7 part 2, sonnet:low: 0/3 with the old 2 rounds, 2/3 with 2 extra rounds.
+CRASH_ROUNDS = int(os.environ.get("AOC_CRASH_ROUNDS", "2"))
 AGENTS = {name: (spec.strip(), STYLES[name]) for name, spec in zip("ab", _specs)}
 
 PROMPT = """You are solving Advent of Code {year} day {day}, part {part}, as fast as possible.
@@ -308,7 +312,9 @@ class Day:
     def solve_part(self, part, rounds=2):
         tried = {}
         feedback = ""
-        for rnd in range(rounds):
+        rnd = 0
+        while rnd < rounds + (CRASH_ROUNDS if not any(v == "wrong" for v in tried.values()) else 0):
+            rnd += 1
             errors = []
             self.procs, self.solved = {}, threading.Event()
             with cf.ThreadPoolExecutor(max_workers=2) as pool:

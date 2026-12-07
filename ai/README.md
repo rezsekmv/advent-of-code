@@ -92,6 +92,15 @@ AOC_SESSION=... python3 run_day.py --year 2025 --day 10 --dry-run  # no submit, 
 
 ## Workflow changelog
 
+- **v13 (2026-12-07)**: up to `AOC_CRASH_ROUNDS` (default 2) extra feedback rounds while no answer has been
+  rejected. A crashed script submits nothing, so retrying is free until a wrong answer brings a lockout.
+  Why: an offline benchmark of the live pipeline on 2026 days 1-7 (accepted answers stubbed in, nothing sent
+  to Advent of Code) showed day 7 part 2 failing for every single agent: sonnet:low 0/3, sonnet:medium 1/3,
+  opus:low 0/3. A fresh rescue session (opus or sonnet:medium) and an input-profile hint did not help (0/3
+  each); more attempts did: with the extra rounds sonnet:low solved it 4 times in 6 (23-35 s). Racing two
+  agents solved it every time (sonnet:low + opus:low 5/5, two sonnet:low 6/6), but that is a separate
+  decision (`AOC_AGENTS`). Days 1-6 are unchanged: the extra rounds only start after a failure.
+
 - **v12 (2026-12-07)**: the feedback round now gets the script errors of the previous round (the last two
   tracebacks) next to any rejected answers, and a hint to check how the real input differs from the example.
   Why: on day 7 part 2 both scripts crashed, `tried` stayed empty, and the retry message was "Previous answers
