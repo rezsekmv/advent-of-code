@@ -309,6 +309,7 @@ class Day:
         tried = {}
         feedback = ""
         for rnd in range(rounds):
+            errors = []
             self.procs, self.solved = {}, threading.Event()
             with cf.ThreadPoolExecutor(max_workers=2) as pool:
                 futures = [pool.submit(self.run_agent, n, part, feedback) for n in AGENTS]
@@ -318,6 +319,8 @@ class Day:
                         continue
                     answer, secs, status = self.run_script(script)
                     self.log("script_run", agent=name, part=part, status=status, seconds=secs, answer=answer)
+                    if status != "ok":
+                        errors.append(status[-600:])
                     if status != "ok" or answer in tried:
                         continue
                     if self.dry_run is False and time.time() < getattr(self, "next_submit", 0):
@@ -330,10 +333,19 @@ class Day:
                         self.stop_agents()
                         return answer
                     self.next_submit = time.time() + wait
-            hints = ", ".join(f"{a} was {v}" for a, v in tried.items())
-            feedback = (f"\nPrevious answers were rejected by Advent of Code: {hints}. "
-                        "Re-read the puzzle carefully (edge cases, off-by-one, overflow, "
-                        "what exactly is asked) and fix the script.")
+            # Tell the model what actually went wrong: rejected answers AND script errors. Before v12 a
+            # crash left `tried` empty, so the retry got "rejected: ." and no traceback (day 7 part 2).
+            parts = []
+            if tried:
+                parts.append("Previous answers were rejected by Advent of Code: "
+                             + ", ".join(f"{a} was {v}" for a, v in tried.items()) + ".")
+            if errors:
+                parts.append("Your script failed when run on the real input:\n" + "\n".join(errors[-2:]))
+            if not parts:
+                parts.append("Your previous reply produced no usable answer.")
+            feedback = ("\n" + "\n".join(parts) + "\nRe-read the puzzle carefully (edge cases, off-by-one, "
+                        "overflow, what exactly is asked; check how the real input differs from the example) "
+                        "and fix the script.")
         self.log("part_failed", part=part, tried=tried)
         return None
 

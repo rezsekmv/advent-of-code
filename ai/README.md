@@ -92,6 +92,12 @@ AOC_SESSION=... python3 run_day.py --year 2025 --day 10 --dry-run  # no submit, 
 
 ## Workflow changelog
 
+- **v12 (2026-12-07)**: the feedback round now gets the script errors of the previous round (the last two
+  tracebacks) next to any rejected answers, and a hint to check how the real input differs from the example.
+  Why: on day 7 part 2 both scripts crashed, `tried` stayed empty, and the retry message was "Previous answers
+  were rejected by Advent of Code: ." with no traceback, so the retry was blind and the part failed. Checked
+  with a stubbed unit test and a dry run on 2025 day 3.
+
 - **v11 (2026-12-06)**: the warm session logs `think_s` (first thinking event) and `text_s` (first text
   event), in seconds after the message was sent, on the `agent_done` line. Thinking time is
   `text_s - think_s`; a missing `think_s` means no thinking block. Observation only, the early return is
