@@ -17,6 +17,10 @@ import time
 CLAUDE = os.environ.get("CLAUDE_BIN") or shutil.which("claude") or "claude"
 MAX_INPUT = 60_000
 HEAD_LINES = 200
+# AOC_INPUT_HEAD=N (0 = off): the first part 1 prompt shows only the first N input lines (plus the start of every later
+# blank-line-separated section); part 2 and retries get the full input (run_day.py). Bench 2026-12-08: part 1 of day 7
+# 7.0 -> 3.8 s; cutting part 2 too gave wrong answers on day 7, so it never is.
+INPUT_HEAD = int(os.environ.get("AOC_INPUT_HEAD", "0"))
 
 SYSTEM = "You solve Advent of Code puzzles. Reply with exactly one ```python code block and nothing else."
 
@@ -34,11 +38,38 @@ finish in under {timeout} seconds, and print ONLY the part {part} answer on its 
 """
 
 
-def build_prompt(year, day, part, puzzle, input_text, style, timeout, feedback=""):
+SECTION_LINES = 3   # lines shown from the start of each later section
+MAX_SECTIONS = 8    # later sections shown at most
+
+
+def section_heads(lines, head):
+    """When the input is split by blank lines, a head cut can hide whole sections (e.g. rules, then data).
+    Returns '...' + the first SECTION_LINES lines of each section that starts after line `head`."""
+    out, n, last = [], 0, head  # last = index after the last line shown
+    for i in range(max(head - 1, 0), len(lines) - 1):
+        if lines[i].strip() or not lines[i + 1].strip():
+            continue
+        if n >= MAX_SECTIONS:
+            break
+        out += ["...", ""] + lines[i + 1:i + 1 + SECTION_LINES]
+        n, last = n + 1, min(i + 1 + SECTION_LINES, len(lines))
+    if out and last < len(lines):
+        out.append("...")
+    return out
+
+
+def build_prompt(year, day, part, puzzle, input_text, style, timeout, feedback="", head_ok=True):
     lines = input_text.splitlines()
-    if len(input_text) > MAX_INPUT:
-        note = f" (first {HEAD_LINES} of {len(lines)} lines; the script must read the full input.txt)"
-        input_text = "\n".join(lines[:HEAD_LINES])
+    head = INPUT_HEAD if head_ok and INPUT_HEAD and len(lines) > INPUT_HEAD else (HEAD_LINES if len(input_text) > MAX_INPUT else 0)
+    if head:
+        note = f" (first {head} of {len(lines)} lines; the script must read the full input.txt)"
+        shown = lines[:head]
+        later = section_heads(lines, head)
+        if later:
+            note = (f" (first {head} of {len(lines)} lines, then the first lines of each later blank-line-separated"
+                    f" section, '...' marks skipped lines; the script must read the full input.txt)")
+            shown += later
+        input_text = "\n".join(shown)
     else:
         note = ""
     return PROMPT.format(year=year, day=day, part=part, timeout=timeout, style=style, feedback=feedback,
@@ -256,3 +287,10 @@ class Session:
             self.proc.wait(timeout=3)
         except subprocess.TimeoutExpired:
             self.kill()
+
+
+FULL_INPUT_MSG = "\n=== full input.txt (earlier you saw only its first lines; check its structure) ===\n{input}\n"
+
+
+def input_was_cut(input_text):
+    return bool(INPUT_HEAD) and len(input_text.splitlines()) > INPUT_HEAD

@@ -181,7 +181,8 @@ class Day:
             puzzle = f.read()
         with open(os.path.join(self.dir, "input.txt")) as f:
             inp = f.read()
-        prompt = notools.build_prompt(self.year, self.day, part, puzzle, inp, style, self.timeout, feedback)
+        prompt = notools.build_prompt(self.year, self.day, part, puzzle, inp, style, self.timeout, feedback,
+                                      head_ok=part == 1 and not feedback)
         t0 = time.time()
         self.log("agent_start", agent=name, model=spec, part=part, feedback=bool(feedback), mode="notools")
         proc = getattr(self, "warm", {}).pop((name, part), None) or notools.start(model, effort, self.dir, self.child_env())
@@ -214,11 +215,21 @@ class Day:
                 inp = f.read()
             text1, _ = notools.split_parts(puzzle)
             prompt = notools.build_prompt(self.year, self.day, part, text1 if part == 1 else puzzle, inp, style,
-                                          self.timeout, feedback)
+                                          self.timeout, feedback, head_ok=part == 1 and not feedback)
         else:
             _, text2 = notools.split_parts(puzzle)
             prompt = (notools.build_next_prompt(part, text2, style, self.timeout, feedback) if text2 else
                       notools.FEEDBACK_MSG.format(feedback=f"Part {part} puzzle text:\n{puzzle}", part=part))
+        # AOC_INPUT_HEAD: part 1 saw only the head of the input; every later message on this session carries the
+        # full input once (part 2 and retries are where the structure of the whole input matters, e.g. day 7)
+        if not getattr(sess, "full_input", False) and sess.asked:
+            with open(os.path.join(self.dir, "input.txt")) as f:
+                inp = f.read()
+            if notools.input_was_cut(inp):
+                prompt += notools.FULL_INPUT_MSG.format(input=inp.rstrip("\n"))
+            sess.full_input = True
+        elif not sess.asked and not (part == 1 and not feedback):
+            sess.full_input = True  # this first message already carries the full input
         t0 = time.time()
         self.log("agent_start", agent=name, model=spec, part=part, feedback=bool(feedback), mode="warm")
         text, meta = sess.ask(prompt, self.agent_seconds)
