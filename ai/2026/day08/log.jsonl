@@ -1,0 +1,23 @@
+{"t": "2026-12-08T05:58:04", "ts": 1796705884.402, "event": "start", "year": 2026, "day": 8, "dry_run": false, "timeout": 10}
+{"t": "2026-12-08T05:58:04", "ts": 1796705884.402, "event": "warm_wait", "seconds": 26}
+{"t": "2026-12-08T05:58:30", "ts": 1796705910.077, "event": "warm_started", "agents": ["a", "b", "c"]}
+{"t": "2026-12-08T06:00:00", "ts": 1796706000.242, "event": "fetched", "seconds": 115.8}
+{"t": "2026-12-08T06:00:00", "ts": 1796706000.246, "event": "agent_start", "agent": "a", "model": "sonnet:low", "part": 1, "feedback": false, "mode": "warm"}
+{"t": "2026-12-08T06:00:00", "ts": 1796706000.246, "event": "agent_start", "agent": "b", "model": "opus:low", "part": 1, "feedback": false, "mode": "warm"}
+{"t": "2026-12-08T06:00:00", "ts": 1796706000.246, "event": "agent_start", "agent": "c", "model": "opus:high", "part": 1, "feedback": false, "mode": "warm"}
+{"t": "2026-12-08T06:00:02", "ts": 1796706002.457, "event": "agent_done", "agent": "b", "part": 1, "seconds": 2.2, "has_code": true, "mode": "warm", "warm": true, "early": true, "first_block_s": 2.21, "text_s": 0.906}
+{"t": "2026-12-08T06:00:02", "ts": 1796706002.513, "event": "script_run", "agent": "b", "part": 1, "status": "ok", "seconds": 0.05, "answer": "cjnrskcjnpwnrwcj"}
+{"t": "2026-12-08T06:00:02", "ts": 1796706002.68, "event": "submit", "agent": "b", "part": 1, "answer": "cjnrskcjnpwnrwcj", "verdict": "right", "msg": "That's the right answer!  You are one gold star closer to collecting the present supplies. [Continue to Part Two]"}
+{"t": "2026-12-08T06:00:02", "ts": 1796706002.709, "event": "agent_stopped", "agent": "a", "reason": "other agent already solved it", "mode": "warm"}
+{"t": "2026-12-08T06:00:02", "ts": 1796706002.722, "event": "agent_stopped", "agent": "c", "reason": "other agent already solved it", "mode": "warm"}
+{"t": "2026-12-08T06:00:02", "ts": 1796706002.723, "event": "part_result", "part": 1, "answer": "cjnrskcjnpwnrwcj", "elapsed": 118.3}
+{"t": "2026-12-08T06:00:02", "ts": 1796706002.867, "event": "agent_start", "agent": "b", "model": "opus:low", "part": 2, "feedback": false, "mode": "warm"}
+{"t": "2026-12-08T06:00:02", "ts": 1796706002.869, "event": "agent_start", "agent": "a", "model": "sonnet:low", "part": 2, "feedback": false, "mode": "notools"}
+{"t": "2026-12-08T06:00:02", "ts": 1796706002.869, "event": "agent_start", "agent": "c", "model": "opus:high", "part": 2, "feedback": false, "mode": "notools"}
+{"t": "2026-12-08T06:00:07", "ts": 1796706007.98, "event": "agent_done", "agent": "b", "part": 2, "seconds": 5.1, "has_code": true, "mode": "warm", "warm": true, "early": true, "first_block_s": 5.106, "think_s": 1.05, "text_s": 3.354}
+{"t": "2026-12-08T06:00:08", "ts": 1796706008.052, "event": "script_run", "agent": "b", "part": 2, "status": "ok", "seconds": 0.07, "answer": "npwsknjnpwskcjrn"}
+{"t": "2026-12-08T06:00:08", "ts": 1796706008.209, "event": "submit", "agent": "b", "part": 2, "answer": "npwsknjnpwskcjrn", "verdict": "right", "msg": "That's the right answer!  You are one gold star closer to collecting the present supplies.\nYou have completed Day 8! You can [Shareon\n  Bluesky\n  Twitter\n  Mastodon] this victory or [Return to Your Advent Calendar]."}
+{"t": "2026-12-08T06:00:08", "ts": 1796706008.209, "event": "agent_stopped", "agent": "a", "reason": "other agent already solved it"}
+{"t": "2026-12-08T06:00:08", "ts": 1796706008.21, "event": "agent_stopped", "agent": "c", "reason": "other agent already solved it"}
+{"t": "2026-12-08T06:00:08", "ts": 1796706008.217, "event": "part_result", "part": 2, "answer": "npwsknjnpwskcjrn", "elapsed": 123.8}
+{"t": "2026-12-08T06:00:08", "ts": 1796706008.217, "event": "finish", "results": {"1": "cjnrskcjnpwnrwcj", "2": "npwsknjnpwskcjrn"}, "total_seconds": 123.8}
