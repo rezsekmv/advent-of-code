@@ -1,0 +1,25 @@
+{"t": "2026-12-10T05:58:01", "ts": 1796878681.261, "event": "start", "year": 2026, "day": 10, "dry_run": false, "timeout": 10}
+{"t": "2026-12-10T05:58:01", "ts": 1796878681.261, "event": "warm_wait", "seconds": 29}
+{"t": "2026-12-10T05:58:30", "ts": 1796878710.172, "event": "warm_started", "agents": ["a", "b", "c"]}
+{"t": "2026-12-10T06:00:00", "ts": 1796878800.144, "event": "fetched", "seconds": 118.9}
+{"t": "2026-12-10T06:00:00", "ts": 1796878800.147, "event": "agent_start", "agent": "b", "model": "opus:low", "part": 1, "feedback": false, "mode": "warm"}
+{"t": "2026-12-10T06:00:00", "ts": 1796878800.147, "event": "agent_start", "agent": "a", "model": "sonnet:low", "part": 1, "feedback": false, "mode": "warm"}
+{"t": "2026-12-10T06:00:00", "ts": 1796878800.147, "event": "agent_start", "agent": "c", "model": "opus:high", "part": 1, "feedback": false, "mode": "warm"}
+{"t": "2026-12-10T06:00:05", "ts": 1796878805.602, "event": "agent_done", "agent": "a", "part": 1, "seconds": 5.5, "has_code": true, "mode": "warm", "warm": true, "early": true, "first_block_s": 5.454, "think_s": 0.788, "text_s": 2.939}
+{"t": "2026-12-10T06:00:05", "ts": 1796878805.651, "event": "script_run", "agent": "a", "part": 1, "status": "ok", "seconds": 0.05, "answer": "57388498944"}
+{"t": "2026-12-10T06:00:05", "ts": 1796878805.82, "event": "submit", "agent": "a", "part": 1, "answer": "57388498944", "verdict": "right", "msg": "That's the right answer!  You are one gold star closer to collecting the present supplies. [Continue to Part Two]"}
+{"t": "2026-12-10T06:00:05", "ts": 1796878805.87, "event": "agent_stopped", "agent": "b", "reason": "other agent already solved it", "mode": "warm"}
+{"t": "2026-12-10T06:00:05", "ts": 1796878805.887, "event": "agent_stopped", "agent": "c", "reason": "other agent already solved it", "mode": "warm"}
+{"t": "2026-12-10T06:00:05", "ts": 1796878805.888, "event": "part_result", "part": 1, "answer": "57388498944", "elapsed": 124.6}
+{"t": "2026-12-10T06:00:06", "ts": 1796878806.161, "event": "agent_start", "agent": "a", "model": "sonnet:low", "part": 2, "feedback": false, "mode": "warm"}
+{"t": "2026-12-10T06:00:06", "ts": 1796878806.162, "event": "agent_start", "agent": "c", "model": "opus:high", "part": 2, "feedback": false, "mode": "notools"}
+{"t": "2026-12-10T06:00:06", "ts": 1796878806.167, "event": "agent_start", "agent": "b", "model": "opus:low", "part": 2, "feedback": false, "mode": "notools"}
+{"t": "2026-12-10T06:00:15", "ts": 1796878815.113, "event": "agent_done", "agent": "a", "part": 2, "seconds": 9.0, "has_code": true, "mode": "warm", "warm": true, "early": true, "first_block_s": 8.951, "think_s": 0.711, "text_s": 6.999}
+{"t": "2026-12-10T06:00:16", "ts": 1796878816.821, "event": "agent_done", "agent": "b", "part": 2, "seconds": 10.7, "has_code": true, "cost_usd": 0.24332399999999998, "turns": 1}
+{"t": "2026-12-10T06:00:25", "ts": 1796878825.13, "event": "script_run", "agent": "a", "part": 2, "status": "timeout", "seconds": 10, "answer": null}
+{"t": "2026-12-10T06:00:35", "ts": 1796878835.168, "event": "script_run", "agent": "b", "part": 2, "status": "timeout", "seconds": 10, "answer": null}
+{"t": "2026-12-10T06:00:50", "ts": 1796878850.135, "event": "agent_done", "agent": "c", "part": 2, "seconds": 44.0, "has_code": true, "cost_usd": 0.314372, "turns": 1}
+{"t": "2026-12-10T06:00:50", "ts": 1796878850.544, "event": "script_run", "agent": "c", "part": 2, "status": "ok", "seconds": 0.41, "answer": "1097652175"}
+{"t": "2026-12-10T06:00:50", "ts": 1796878850.714, "event": "submit", "agent": "c", "part": 2, "answer": "1097652175", "verdict": "right", "msg": "That's the right answer!  You are one gold star closer to collecting the present supplies.\nYou have completed Day 10! You can [Shareon\n  Bluesky\n  Twitter\n  Mastodon] this victory or [Return to Your Advent Calendar]."}
+{"t": "2026-12-10T06:00:50", "ts": 1796878850.715, "event": "part_result", "part": 2, "answer": "1097652175", "elapsed": 169.5}
+{"t": "2026-12-10T06:00:50", "ts": 1796878850.715, "event": "finish", "results": {"1": "57388498944", "2": "1097652175"}, "total_seconds": 169.5}
