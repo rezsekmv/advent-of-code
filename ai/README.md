@@ -92,6 +92,12 @@ AOC_SESSION=... python3 run_day.py --year 2025 --day 10 --dry-run  # no submit, 
 
 ## Workflow changelog
 
+- **v15 (2026-12-10)**: each agent's script now runs in that agent's own worker thread, right after its
+  answer arrives; only the submit stays in the main loop. Before, scripts ran one after another, so on day 10
+  the second agent's script waited 8.3 s behind the first one's 10 s timeout. A winning answer also kills any
+  script still running. Offline stub test: a correct script behind a hanging one is submitted after 0.7 s
+  (before: 10.4 s). Offline bench on 2026 days 7, 9 and 10 (2 reps each, live trio): 12/12 parts right, no
+  leftover processes; the timing differences between the old and new loop were within model noise.
 - **v13 (2026-12-07)**: up to `AOC_CRASH_ROUNDS` (default 2) extra feedback rounds while no answer has been
   rejected. A crashed script submits nothing, so retrying is free until a wrong answer brings a lockout.
   Why: an offline benchmark of the live pipeline on 2026 days 1-7 (accepted answers stubbed in, nothing sent

@@ -118,6 +118,7 @@ class Day:
         self.log_path = os.path.join(self.dir, "log.jsonl")
         self.known_answers = []
         self.sessions = {}
+        self.script_procs = {}
 
     def log(self, event, **kw):
         rec = {"t": now(), "ts": round(time.time(), 3), "event": event, **kw}
@@ -267,6 +268,9 @@ class Day:
 
     def stop_agents(self):
         self.solved.set()
+        for proc in list(self.script_procs.values()):
+            if proc.poll() is None:
+                proc.kill()
         for name, proc in self.procs.items():
             if proc.poll() is None:
                 proc.kill()
@@ -281,16 +285,34 @@ class Day:
         if not os.path.exists(path):
             return None, None, "missing"
         t0 = time.time()
+        # Popen, not run: stop_agents must be able to kill a script still running in another agent's thread.
+        proc = subprocess.Popen([sys.executable, script], cwd=self.dir, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, text=True)
+        self.script_procs[script] = proc
         try:
-            out = subprocess.run([sys.executable, script], cwd=self.dir, capture_output=True, text=True,
-                                 timeout=self.timeout)
+            stdout, stderr = proc.communicate(timeout=self.timeout)
         except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.communicate()
             return None, self.timeout, "timeout"
+        finally:
+            self.script_procs.pop(script, None)
         secs = round(time.time() - t0, 2)
-        lines = [ln.strip() for ln in out.stdout.splitlines() if ln.strip()]
-        if out.returncode != 0 or not lines:
-            return None, secs, f"error rc={out.returncode}: {out.stderr.strip()[-200:]}"
+        lines = [ln.strip() for ln in stdout.splitlines() if ln.strip()]
+        if proc.returncode != 0 or not lines:
+            if self.solved.is_set():
+                return None, secs, "stopped"
+            return None, secs, f"error rc={proc.returncode}: {stderr.strip()[-200:]}"
         return lines[-1], secs, "ok"
+
+    def agent_and_script(self, name, part, feedback):
+        """One pool task: ask the agent, then run its script in this same thread, so one agent's slow or
+        hanging script never delays another agent's script (day 10: b's script waited 8.3 s behind a's
+        timeout). Only the submit stays in the main loop."""
+        name, script = self.run_agent(name, part, feedback)
+        if script is None or self.solved.is_set():
+            return name, None, None
+        return name, script, self.run_script(script)
 
     def check(self, part, answer):
         if self.dry_run:
@@ -331,14 +353,14 @@ class Day:
         while rnd < rounds + (CRASH_ROUNDS if not any(v == "wrong" for v in tried.values()) else 0):
             rnd += 1
             errors = []
-            self.procs, self.solved = {}, threading.Event()
+            self.procs, self.script_procs, self.solved = {}, {}, threading.Event()
             with cf.ThreadPoolExecutor(max_workers=len(AGENTS)) as pool:
-                futures = [pool.submit(self.run_agent, n, part, feedback) for n in AGENTS]
+                futures = [pool.submit(self.agent_and_script, n, part, feedback) for n in AGENTS]
                 for fut in cf.as_completed(futures):
-                    name, script = fut.result()
-                    if script is None:
+                    name, script, res = fut.result()
+                    if script is None or self.solved.is_set():
                         continue
-                    answer, secs, status = self.run_script(script)
+                    answer, secs, status = res
                     self.log("script_run", agent=name, part=part, status=status, seconds=secs, answer=answer)
                     if status != "ok":
                         errors.append(status[-600:])
