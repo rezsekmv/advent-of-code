@@ -286,7 +286,8 @@ def submit(year, day, part, answer):
                         name="submit")
         m = re.search(r"<article[^>]*>(.*?)</article>", page, flags=re.S)
         msg = html_to_text(m.group(1)) if m else page[:500]
-        if "That's the right answer" in msg:
+        # The final day's part 2 is a free star: its submit answers with the completion text, not "right".
+        if "That's the right answer" in msg or "finished every puzzle" in msg:
             with open(marker, "w") as f:
                 f.write(str(answer))
             return "right", 0, msg

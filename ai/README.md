@@ -92,6 +92,10 @@ AOC_SESSION=... python3 run_day.py --year 2025 --day 10 --dry-run  # no submit, 
 
 ## Workflow changelog
 
+- **v16 (2026-12-12)**: `aoc.submit` treats the "You've finished every puzzle" reply as `right`. On the final
+  day part 2 is a free star with no puzzle answer; on 2026 day 12 the first part 2 submit (+39.5 s) got the
+  star, but the reply was parsed as `unknown`, so the run kept going for 3.5 minutes, spent about $1.80 on
+  feedback rounds and three more submits, and logged `part_failed` although both stars were in.
 - **v15 (2026-12-10)**: each agent's script now runs in that agent's own worker thread, right after its
   answer arrives; only the submit stays in the main loop. Before, scripts ran one after another, so on day 10
   the second agent's script waited 8.3 s behind the first one's 10 s timeout. A winning answer also kills any
