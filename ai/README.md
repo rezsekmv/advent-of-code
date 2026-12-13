@@ -92,6 +92,9 @@ AOC_SESSION=... python3 run_day.py --year 2025 --day 10 --dry-run  # no submit, 
 
 ## Workflow changelog
 
+- **v17 (2026-12-13)**: `start_day.sh` skips a day after the event's last day (12 since 2025, 25 before;
+  `AOC_LAST_DAY` overrides) and logs a `skip` line. On 2026 day 13 the run warmed three agents, waited
+  10 minutes for a page that never unlocked, and ended on an HTTP 403.
 - **v16 (2026-12-12)**: `aoc.submit` treats the "You've finished every puzzle" reply as `right`. On the final
   day part 2 is a free star with no puzzle answer; on 2026 day 12 the first part 2 submit (+39.5 s) got the
   star, but the reply was parsed as `unknown`, so the run kept going for 3.5 minutes, spent about $1.80 on

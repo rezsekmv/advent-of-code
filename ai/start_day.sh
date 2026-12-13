@@ -15,6 +15,13 @@ YEAR="${AOC_YEAR:-$(date +%Y)}"
 DAY="${AOC_DAY:-$(date +%-d)}"
 DAYDIR=$(printf "%s/day%02d" "$YEAR" "$DAY")
 BRANCH="${AOC_BRANCH:-ai-2026}"
+# Since 2025 the event has 12 days (25 before). A run after the last day only waits for a page that
+# never unlocks (AoC answers 403), so skip it. AOC_LAST_DAY overrides.
+LAST_DAY="${AOC_LAST_DAY:-$([ "$YEAR" -ge 2025 ] && echo 12 || echo 25)}"
+if [ "$DAY" -gt "$LAST_DAY" ]; then
+  echo "{\"t\": \"$(date +%Y-%m-%dT%H:%M:%S)\", \"event\": \"skip\", \"year\": $YEAR, \"day\": $DAY, \"reason\": \"after last day $LAST_DAY\"}"
+  exit 0
+fi
 
 cd "$AI_DIR"
 # Optional shadow orchestrator (Claude Code + two subagents, never submits) for comparison.

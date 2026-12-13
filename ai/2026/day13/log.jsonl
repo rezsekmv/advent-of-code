@@ -1,3 +1,4 @@
 {"t": "2026-12-13T05:58:05", "ts": 1797137885.181, "event": "start", "year": 2026, "day": 13, "dry_run": false, "timeout": 10}
 {"t": "2026-12-13T05:58:05", "ts": 1797137885.182, "event": "warm_wait", "seconds": 25}
 {"t": "2026-12-13T05:58:30", "ts": 1797137910.17, "event": "warm_started", "agents": ["a", "b", "c"]}
+{"t": "2026-12-13T06:12:22", "ts": 1797138742.122, "event": "supervisor", "note": "Run ended 06:08 with HTTP 403 on the day 13 fetch. Session is valid (day 12 refetch OK at 06:12), and day 12 said every 2026 puzzle is finished, so day 13 does not exist: the 2026 event has 12 days. No intervention. The daily launchd job and the AoC schedules can be switched off."}
